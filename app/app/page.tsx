@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, ChangeEvent, useEffect } from 'react';
-import { BookOpen, User, Calendar, RotateCcw, LogOut, Home, History, Trash2, Compass, ArrowRight } from 'lucide-react';
+import { BookOpen, User, Calendar, RotateCcw, LogOut, Home, History, Trash2, Compass, ArrowRight, Download } from 'lucide-react';
 
 // --- TYPES ---
 
@@ -421,6 +421,119 @@ function RedLetterChart({
   );
 }
 
+async function downloadReportPdf(inputs: Inputs, report: CalculationResult): Promise<void> {
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable'),
+  ]);
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const width = doc.internal.pageSize.getWidth();
+  const height = doc.internal.pageSize.getHeight();
+  const margin = 14;
+  let cursor = 18;
+  const text = (value: unknown): string => String(value ?? '')
+    .replace(/→/g, ' -> ').replace(/[–—−]/g, '-').replace(/[‘’]/g, "'")
+    .replace(/[“”]/g, '"').replace(/·/g, '|').replace(/×/g, 'x')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e\n]/g, '?');
+  const heading = (title: string) => {
+    if (cursor > height - 45) { doc.addPage(); cursor = 18; }
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(13);
+    doc.setTextColor(37, 66, 53);
+    doc.text(text(title), margin, cursor);
+    cursor += 5;
+  };
+  const table = (title: string, columns: string[], rows: (string | number)[][]) => {
+    heading(title);
+    autoTable(doc, {
+      startY: cursor,
+      head: [columns.map(text)],
+      body: rows.map(row => row.map(text)),
+      margin: { left: margin, right: margin, top: 14, bottom: 16 },
+      styles: { font: 'helvetica', fontSize: 8, cellPadding: 2, overflow: 'linebreak', valign: 'top' },
+      headStyles: { fillColor: [49, 93, 76], textColor: 255 },
+      alternateRowStyles: { fillColor: [246, 248, 245] },
+      rowPageBreak: 'avoid',
+      theme: 'striped',
+    });
+    cursor = (doc as typeof doc & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 9;
+  };
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(20);
+  doc.setTextColor(37, 66, 53);
+  doc.text('NumeroScope report', margin, cursor);
+  cursor += 7;
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setTextColor(70, 80, 75);
+  const profileLines = doc.splitTextToSize(text(`Birth name: ${inputs.birthName}\nBirth date: ${inputs.day}/${inputs.month}/${inputs.year}\nSchool name: ${inputs.schoolName}\nMost-used name: ${inputs.currentName}`), width - margin * 2);
+  doc.text(profileLines, margin, cursor);
+  cursor += profileLines.length * 5 + 8;
+
+  for (const [name, system] of [['Pythagorean', PYTHAGOREAN], ['Chaldean', CHALDEAN]] as const) {
+    table(`${name} letter values`, ['Number', 'Letters'], Object.entries(system).map(([number, letters]) => [number, letters.join(', ')]));
+  }
+  table('Core numbers', ['Number', 'Method', 'Result', 'Calculation'], report.items.map(item => [`${item.name}\n${item.desc}`, CORE_CALCULATION_METHODS[item.id] ?? '', formatNumber(item.val), item.calculation ?? '']));
+  table('Annual cycles and current phase', ['Calculation', 'Result'], [
+    ['Current age', report.currentAge],
+    ['Highlight year', `${report.currentAge} + ${report.currentAge + 1} = ${showReduction(report.currentAge * 2 + 1)}`],
+    ['Current energy code (Pythagorean)', `${[...report.energyCode].map(letter => `${letter}(${getCharValue(letter, PYTH_MAP)})`).join(' + ')} = ${showReduction(report.energyCodeTotal)}`],
+  ]);
+  const transit = (letter: TransitLetter | null) => letter ? `${letter.letter} (${letter.value})` : '-';
+  table('Essence number timeline', ['Year', 'Age', 'Physical', 'Mental', 'Spiritual', 'Hidden', 'Essence'], report.transitYears.map(row => [row.year, row.age, transit(row.physical), transit(row.mental), transit(row.spiritual), row.hiddenEssence, formatNumber(row.essence)]));
+  table('Milestone years and overtones', ['Letter', 'Starting year', 'Overtone', 'Milestone year'], report.milestones.map(row => [row.letter, row.startYear, showReduction(row.startYear), `${row.startYear} + ${row.overtone} = ${row.milestoneYear}`]));
+  const parts = getNameParts(inputs.birthName);
+  for (const segment of report.redLetterAges) {
+    const name = segment.name === 'First name' ? parts.first : segment.name === 'Middle name' ? parts.middle : parts.last;
+    const letters = cleanString(name);
+    if (!letters) continue;
+    const rows = Array.from({ length: Math.ceil(segment.ages.length / letters.length) }, (_, row) =>
+      [...letters].map((_, index) => {
+        const age = segment.ages[row * letters.length + index];
+        return age === undefined ? '' : `${age}${report.overlappingAges.includes(age) ? '*' : ''}`;
+      })
+    );
+    table(`Red-letter ages - ${segment.name} (* = repeated across names)`, [...letters].map(letter => `${letter} (${getCharValue(letter, PYTH_MAP)})`), rows);
+  }
+  table('Red-letter age summary', ['Pattern', 'Ages'], [
+    ['Repeated across name parts', report.overlappingAges.join(', ') || 'None'],
+    ['Consecutive age runs', report.significantAgeRuns.map(run => `${run[0]}-${run[run.length - 1]}`).join(', ') || 'None'],
+  ]);
+  table('Expression style letter groups', ['Component', 'Letters'], EXPRESSION_COMPONENT_NAMES.map(name => [name, Object.entries(EXPRESSION_STYLES).filter(([, style]) => style === name).map(([letter]) => letter).sort().join(', ')]));
+  table('Expression style', ['Component', 'Letters in birth name', 'Count', 'Strength'], report.expressionComponents.map(component => [component.name, [...cleanString(inputs.birthName)].filter(letter => EXPRESSION_STYLES[letter] === component.name).join(', ') || 'None', component.count, component.strength]));
+  const attrs = ['Creative', 'Adaptability', 'Grounded'];
+  table('Energy realms letter groups', ['Realm', ...attrs], ['Action', 'Intelligence', 'Feelings', 'Higher Self'].map(realm => [realm, ...attrs.map(attribute => Object.entries(ENERGY_REALMS).filter(([, value]) => value.realm === realm && value.attribute === attribute).map(([letter]) => letter).sort().join(', ') || '-') ]));
+  table('Energy realms (Pythagorean)', ['Realm', 'Letters and values', 'Total', 'Reduced'], report.energyRealms.realms.map(realm => [realm.name, report.energyRealms.letters.filter(letter => letter.realm === realm.name).map(letter => `${letter.letter}(${letter.value})`).join(' + ') || '-', realm.total, realm.reduced]));
+  table('Energy realm attributes', ['Attribute', 'Letters and values', 'Total', 'Reduced'], report.energyRealms.attributes.map(attribute => [attribute.name, report.energyRealms.letters.filter(letter => letter.attribute === attribute.name).map(letter => `${letter.letter}(${letter.value})`).join(' + ') || '-', attribute.total, attribute.reduced]));
+  const dateDigits = `${Number(inputs.day)}${Number(inputs.month)}${Number(inputs.year)}`;
+  const working = report.psychomatrix.workingNumbers;
+  table('Pythagorean square working numbers', ['Step', 'Calculation'], [
+    ['First', `${[...dateDigits].join(' + ')} = ${working[0]}`],
+    ['Second', showReduction(working[0])],
+    ['Third', `${working[0]} - (2 x ${String(Number(inputs.day))[0]}) = ${working[2]}`],
+    ['Fourth', showReduction(working[2])],
+    ['Final digit string', report.psychomatrix.digitString],
+  ]);
+  table('Pythagorean square cells', ['Digit', 'Quality', 'Count', 'Digits'], PSYCHOMATRIX_CELLS.map(cell => [cell.number, cell.name, report.psychomatrix.counts[cell.number], String(cell.number).repeat(report.psychomatrix.counts[cell.number]) || '-']));
+  table('Pythagorean square lines', ['Line', 'Cells', 'Count'], report.psychomatrix.lines.map(line => [line.name, line.description, line.count]));
+  table('Bridge numbers', ['Bridge', 'First number', 'Second number', 'Difference'], report.bridges.map(bridge => [bridge.name, `${bridge.leftLabel}: ${formatNumber(bridge.leftValue)}\n${bridge.leftCalculation ?? ''}`, `${bridge.rightLabel}: ${formatNumber(bridge.rightValue)}\n${bridge.rightCalculation ?? ''}`, `|${bridge.leftValue} - ${bridge.rightValue}| = ${bridge.value}\n${BRIDGE_MEANINGS[bridge.value] ?? 'Interpretation not provided in the reference.'}`]));
+  if (report.houseNumber) {
+    const house = report.houseNumber;
+    const chars = house.input.toUpperCase().match(/[A-Z0-9]/g) ?? [];
+    table('Home number (Pythagorean letters)', ['House / unit', 'Calculation', 'Result'], [[house.input, `${chars.map(char => /\d/.test(char) ? char : `${char}(${getCharValue(char, PYTH_MAP)})`).join(' + ')} = ${showReduction(house.total)}`, house.number]]);
+  }
+  const pages = doc.getNumberOfPages();
+  for (let page = 1; page <= pages; page++) {
+    doc.setPage(page);
+    doc.setFontSize(8);
+    doc.setTextColor(110);
+    doc.text(`NumeroScope | Page ${page} of ${pages}`, width - margin, height - 8, { align: 'right' });
+  }
+  const filename = cleanStringWithSpaces(inputs.birthName).toLowerCase().replace(/\s+/g, '-') || 'report';
+  doc.save(`numeroscope-${filename}.pdf`);
+}
+
 // --- MAIN COMPONENT ---
 
 export default function NumeroScope() {
@@ -433,6 +546,8 @@ export default function NumeroScope() {
   const [historyStatus, setHistoryStatus] = useState<string>('');
   const [historyError, setHistoryError] = useState<string>('');
   const [deletingHistoryId, setDeletingHistoryId] = useState<string | null>(null);
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const [downloadError, setDownloadError] = useState('');
   const [reportResult, setReportResult] = useState<CalculationResult | null>(null);
 
   const loadHistory = async () => {
@@ -1204,6 +1319,28 @@ export default function NumeroScope() {
 
         {showReport && displayedReport && (
           <div className="animate-in fade-in slide-in-from-bottom-10 duration-700">
+            <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
+              {downloadError && <p role="alert" className="text-sm text-red-700">{downloadError}</p>}
+              <button
+                type="button"
+                disabled={downloadingPdf}
+                onClick={async () => {
+                  setDownloadError('');
+                  setDownloadingPdf(true);
+                  try {
+                    await downloadReportPdf(inputs, displayedReport);
+                  } catch {
+                    setDownloadError('Could not create the PDF. Please try again.');
+                  } finally {
+                    setDownloadingPdf(false);
+                  }
+                }}
+                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#315d4c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#274c3d] disabled:cursor-wait disabled:opacity-60"
+              >
+                <Download size={16} />
+                {downloadingPdf ? 'Preparing PDF...' : 'Download PDF'}
+              </button>
+            </div>
             <nav aria-label="Report sections" className="sticky top-[65px] z-30 -mx-4 mb-8 overflow-x-auto border-y border-[#e4e9e2] bg-[#f5f6f2]/95 px-4 py-3 backdrop-blur-md sm:top-[69px] sm:mx-0 sm:rounded-xl sm:border sm:px-3">
               <ul className="flex min-w-max items-center gap-2">
                 {[
