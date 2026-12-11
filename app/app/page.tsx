@@ -31,6 +31,7 @@ interface ReportItem {
   name: string;
   val: number | number[] | string;
   desc: string;
+  calculation?: string;
 }
 
 interface TransitLetter {
@@ -76,6 +77,8 @@ interface BridgeNumber {
   rightLabel: string;
   rightValue: number;
   value: number;
+  leftCalculation?: string;
+  rightCalculation?: string;
 }
 
 interface CalculationResult {
@@ -148,16 +151,16 @@ const EXPRESSION_STYLES: Record<string, string> = {
 
 const ENERGY_REALMS: Record<string, { realm: string; attribute: string }> = {
   E: { realm: 'Action', attribute: 'Creative' },
-  W: { realm: 'Action', attribute: 'Creative' },
+  W: { realm: 'Action', attribute: 'Adaptability' },
   D: { realm: 'Action', attribute: 'Grounded' },
   M: { realm: 'Action', attribute: 'Grounded' },
   A: { realm: 'Intelligence', attribute: 'Creative' },
-  H: { realm: 'Intelligence', attribute: 'Creative' },
-  J: { realm: 'Intelligence', attribute: 'Creative' },
-  N: { realm: 'Intelligence', attribute: 'Creative' },
-  P: { realm: 'Intelligence', attribute: 'Creative' },
-  G: { realm: 'Intelligence', attribute: 'Adaptability' },
-  L: { realm: 'Intelligence', attribute: 'Adaptability' },
+  H: { realm: 'Intelligence', attribute: 'Adaptability' },
+  J: { realm: 'Intelligence', attribute: 'Adaptability' },
+  N: { realm: 'Intelligence', attribute: 'Adaptability' },
+  P: { realm: 'Intelligence', attribute: 'Adaptability' },
+  G: { realm: 'Intelligence', attribute: 'Grounded' },
+  L: { realm: 'Intelligence', attribute: 'Grounded' },
   I: { realm: 'Feelings', attribute: 'Creative' },
   O: { realm: 'Feelings', attribute: 'Creative' },
   R: { realm: 'Feelings', attribute: 'Creative' },
@@ -264,6 +267,32 @@ const reduceToSingleDigit = (num: number): number => {
     value = String(value).split('').reduce((sum, digit) => sum + Number(digit), 0);
   }
   return value;
+};
+
+const showReduction = (number: number, preserveMasters = false): string => {
+  const steps = [String(number)];
+  let value = Math.abs(number);
+  if (number < 0) steps.push(String(value));
+  while (value > 9 && !(preserveMasters && [11, 22, 33].includes(value))) {
+    const digits = [...String(value)].map(Number);
+    value = digits.reduce((sum, digit) => sum + digit, 0);
+    steps.push(`${digits.join(' + ')} = ${value}`);
+  }
+  return steps.join(' → ');
+};
+
+const calculateBridgeNumber = (coreNumberA: number, coreNumberB: number): number =>
+  Math.abs(coreNumberA - coreNumberB);
+
+// Meanings explicitly illustrated in the bridge-number examples in Part 7.
+const BRIDGE_MEANINGS: Record<number, string> = {
+  0: 'Natural alignment: develop and express the shared qualities of both numbers.',
+  1: 'Cultivate independence, initiative, and leadership.',
+  2: 'Cultivate cooperation, diplomacy, and sensitivity.',
+  3: 'Cultivate creativity, communication, and joy.',
+  4: 'Cultivate discipline, patience, and a steady approach.',
+  5: 'Cultivate adaptability, freedom, and communication.',
+  6: 'Cultivate responsibility, compassion, and a stable home base.',
 };
 
 const getNameParts = (name: string): NameParts => {
@@ -546,6 +575,47 @@ export default function NumeroScope() {
       { id: 25, name: "Birthday Number", val: dayNumber, desc: "Your birth day reduced to its core number; used as the Soul Gift in bridge calculations." },
     ];
 
+    const letterCalculation = (text: string, map: SystemMap, filter: 'all' | 'vowel' | 'consonant' = 'all') => {
+      const letters = [...cleanString(text)].filter(letter => filter === 'all' || (filter === 'vowel' ? isVowel(letter) : !isVowel(letter)));
+      return letters.length ? `${letters.map(letter => `${letter}(${getCharValue(letter, map)})`).join(' + ')} = ${letters.reduce((sum, letter) => sum + getCharValue(letter, map), 0)}` : 'No matching letters = 0';
+    };
+    const initials = (text: string) => text.split(' ').filter(Boolean).map(part => part[0]).join('');
+    const frequency = (text: string, map: SystemMap) => {
+      const counts = Array.from({ length: map === PYTH_MAP ? 9 : 8 }, (_, index) => {
+        const number = index + 1;
+        return `${number}: ${[...cleanString(text)].filter(letter => getCharValue(letter, map) === number).length}`;
+      });
+      return `Letter-value counts: ${counts.join(', ')}.`;
+    };
+    const calculations: Record<number, string> = {
+      1: `${dayRaw} + ${monthRaw} = ${dayRaw + monthRaw} → ${formatNumber(perception)}`,
+      2: `${letterCalculation(birthNameClean, PYTH_MAP, 'consonant')} → ${formatNumber(innerChild)}`,
+      3: `${letterCalculation(currentNameClean, CHAL_MAP, 'consonant')} → ${formatNumber(impression)}`,
+      4: `${letterCalculation(birthNameClean, PYTH_MAP, 'vowel')} → ${formatNumber(heartsDesire)}`,
+      5: `${letterCalculation(currentNameClean, CHAL_MAP, 'vowel')} → ${formatNumber(soulGuidance)}`,
+      6: `Life path ${formatNumber(lifePath)} + current name (${letterCalculation(currentNameClean, PYTH_MAP)} → ${formatNumber(currentNameSumPyth)}) = ${lifePath + currentNameSumPyth} → ${formatNumber(contribution)}`,
+      7: `Life path ${formatNumber(lifePath)} + current name (${letterCalculation(currentNameClean, CHAL_MAP)} → ${formatNumber(currentNameSumChal)}) = ${lifePath + currentNameSumChal} → ${formatNumber(power)}`,
+      8: `${frequency(birthNameClean, PYTH_MAP)} Values with zero occurrences are missing.`,
+      9: `${frequency(schoolNameClean, CHAL_MAP)} Values with zero occurrences are missing.`,
+      10: `First birth-name letter: ${firstNameBirth[0]} = ${directingModifier} (Pythagorean).`,
+      11: `First current-name letter: ${firstNameCurrent[0]} = ${foundation} (Chaldean).`,
+      12: `First vowel in ${firstNameBirth}: ${[...firstNameBirth].find(isVowel) ?? 'none'} = ${firstEmotional} (Pythagorean).`,
+      13: `First vowel in ${firstNameCurrent}: ${[...firstNameCurrent].find(isVowel) ?? 'none'} = ${secretive} (Chaldean).`,
+      14: `Last letter of birth surname: ${lastNameBirth.slice(-1) || 'none'} = ${finishing} (Pythagorean).`,
+      15: `Last letter of current surname: ${lastNameCurrent.slice(-1) || 'none'} = ${destination} (Chaldean).`,
+      16: `${frequency(birthNameClean, PYTH_MAP)} Most frequent value(s) shown.`,
+      17: `${frequency(currentNameClean, CHAL_MAP)} Most frequent value(s) shown.`,
+      18: `${letterCalculation(initials(birthNameClean), PYTH_MAP)} → ${formatNumber(copingStyle)}`,
+      19: `${letterCalculation(initials(currentNameClean), CHAL_MAP)} → ${formatNumber(crisisResponse)}`,
+      20: `First name (${letterCalculation(firstNameBirth, PYTH_MAP)} → ${formatNumber(reduceNumber(calculateSum(firstNameBirth, PYTH_MAP)))}) + birthday ${formatNumber(dayNumber)} → ${formatNumber(mentalApproach)}`,
+      21: `First name (${letterCalculation(firstNameCurrent, CHAL_MAP)} → ${formatNumber(reduceNumber(calculateSum(firstNameCurrent, CHAL_MAP)))}) + birthday ${formatNumber(dayNumber)} → ${formatNumber(thoughtProcess)}`,
+      22: `${cleanString(birthNameClean)}: ${cleanString(birthNameClean).length} letters → ${formatNumber(anchor)}`,
+      23: `${cleanString(currentNameClean)}: ${cleanString(currentNameClean).length} letters → ${formatNumber(reliability)}`,
+      24: `${[...`${dayRaw}${monthRaw}${yearRaw}`].join(' + ')} = ${birthDateDigitSum} → ${formatNumber(lifePath)}`,
+      25: `${[...String(dayRaw)].join(' + ')} → ${formatNumber(dayNumber)}`,
+    };
+    items.forEach(item => { item.calculation = calculations[item.id]; });
+
     const currentAge = getCurrentAge(dayRaw, monthRaw, yearRaw, today);
     const transitYears: TransitYear[] = Array.from({ length: 101 }, (_, age) => {
       const physical = getActiveTransitLetter(birthNameParts.first, age);
@@ -566,9 +636,9 @@ export default function NumeroScope() {
     });
 
     const currentLetters = [
-      getActiveTransitLetter(currentNameParts.first, currentAge),
-      getActiveTransitLetter(currentNameParts.middle, currentAge),
-      getActiveTransitLetter(currentNameParts.last, currentAge),
+      getActiveTransitLetter(currentNameParts.first, Math.max(0, currentAge - 1)),
+      getActiveTransitLetter(currentNameParts.middle, Math.max(0, currentAge - 1)),
+      getActiveTransitLetter(currentNameParts.last, Math.max(0, currentAge - 1)),
     ].filter((letter): letter is TransitLetter => letter !== null);
     const energyCodeTotal = currentLetters.reduce((sum, letter) => sum + letter.value, 0);
 
@@ -682,13 +752,13 @@ export default function NumeroScope() {
       const total = energyLetters
         .filter(letter => letter.realm === name)
         .reduce((sum, letter) => sum + letter.value, 0);
-      return { name, total, reduced: reduceNumber(total) };
+      return { name, total, reduced: reduceToSingleDigit(total) };
     });
     const attributes = ['Creative', 'Adaptability', 'Grounded'].map(name => {
       const total = energyLetters
         .filter(letter => letter.attribute === name)
         .reduce((sum, letter) => sum + letter.value, 0);
-      return { name, total, reduced: reduceNumber(total) };
+      return { name, total, reduced: reduceToSingleDigit(total) };
     });
 
     const birthSoulGuidance = reduceNumber(calculateSum(birthNameClean, CHAL_MAP, 'vowel'));
@@ -703,7 +773,7 @@ export default function NumeroScope() {
         leftValue: lifePath,
         rightLabel: 'Soul Gift (Birthday)',
         rightValue: dayNumber,
-        value: Math.abs(lifePath - dayNumber),
+        value: calculateBridgeNumber(lifePath, dayNumber),
       },
       {
         name: 'Soul Mission / Karma Vehicle (Pythagorean)',
@@ -712,7 +782,7 @@ export default function NumeroScope() {
         leftValue: lifePath,
         rightLabel: 'Karma Vehicle (Pythagorean Expression)',
         rightValue: pythagoreanExpression,
-        value: Math.abs(lifePath - pythagoreanExpression),
+        value: calculateBridgeNumber(lifePath, pythagoreanExpression),
       },
       {
         name: "Heart's Desire / Inner Child (Pythagorean)",
@@ -721,7 +791,7 @@ export default function NumeroScope() {
         leftValue: heartsDesire,
         rightLabel: 'Inner Child',
         rightValue: innerChild,
-        value: Math.abs(heartsDesire - innerChild),
+        value: calculateBridgeNumber(heartsDesire, innerChild),
       },
       {
         name: "Heart's Desire / Karma Vehicle (Pythagorean)",
@@ -730,7 +800,7 @@ export default function NumeroScope() {
         leftValue: heartsDesire,
         rightLabel: 'Karma Vehicle (Pythagorean Expression)',
         rightValue: pythagoreanExpression,
-        value: Math.abs(heartsDesire - pythagoreanExpression),
+        value: calculateBridgeNumber(heartsDesire, pythagoreanExpression),
       },
       {
         name: 'Soul Mission / Karma Vehicle (Chaldean)',
@@ -739,7 +809,7 @@ export default function NumeroScope() {
         leftValue: lifePath,
         rightLabel: 'Karma Vehicle (Chaldean Expression)',
         rightValue: chaldeanExpression,
-        value: Math.abs(lifePath - chaldeanExpression),
+        value: calculateBridgeNumber(lifePath, chaldeanExpression),
       },
       {
         name: 'Soul Inner Guidance / Impression (Chaldean)',
@@ -748,7 +818,7 @@ export default function NumeroScope() {
         leftValue: birthSoulGuidance,
         rightLabel: 'Impression',
         rightValue: birthImpression,
-        value: Math.abs(birthSoulGuidance - birthImpression),
+        value: calculateBridgeNumber(birthSoulGuidance, birthImpression),
       },
       {
         name: 'Soul Inner Guidance / Karma Vehicle (Chaldean)',
@@ -757,9 +827,24 @@ export default function NumeroScope() {
         leftValue: birthSoulGuidance,
         rightLabel: 'Karma Vehicle (Chaldean Expression)',
         rightValue: chaldeanExpression,
-        value: Math.abs(birthSoulGuidance - chaldeanExpression),
+        value: calculateBridgeNumber(birthSoulGuidance, chaldeanExpression),
       },
     ];
+
+    const bridgeSources: Record<string, string> = {
+      'Soul Mission (Life Path)': calculations[24],
+      'Soul Gift (Birthday)': calculations[25],
+      "Heart's Desire": calculations[4],
+      'Inner Child': calculations[2],
+      'Karma Vehicle (Pythagorean Expression)': `Heart's Desire ${heartsDesire} + Inner Child ${innerChild} = ${heartsDesire + innerChild} → ${formatNumber(pythagoreanExpression)}`,
+      'Karma Vehicle (Chaldean Expression)': `${letterCalculation(birthNameClean, CHAL_MAP)} → ${formatNumber(chaldeanExpression)}`,
+      'Soul Inner Guidance': `${letterCalculation(birthNameClean, CHAL_MAP, 'vowel')} → ${formatNumber(birthSoulGuidance)}`,
+      'Impression': `${letterCalculation(birthNameClean, CHAL_MAP, 'consonant')} → ${formatNumber(birthImpression)}`,
+    };
+    bridges.forEach(bridge => {
+      bridge.leftCalculation = bridgeSources[bridge.leftLabel];
+      bridge.rightCalculation = bridgeSources[bridge.rightLabel];
+    });
 
     const houseCharacters = inputs.houseNumber.toUpperCase().match(/[A-Z0-9]/g) ?? [];
     const houseTotal = houseCharacters.reduce((sum, char) =>
@@ -776,7 +861,7 @@ export default function NumeroScope() {
       transitYears,
       energyCode: currentLetters.map(letter => letter.letter).join(''),
       energyCodeTotal,
-      energyCodeNumber: reduceNumber(energyCodeTotal),
+      energyCodeNumber: reduceToSingleDigit(energyCodeTotal),
       milestones,
       redLetterAges,
       overlappingAges,
@@ -1087,6 +1172,12 @@ export default function NumeroScope() {
                       <span className="text-xs font-mono text-slate-400">#{item.id}</span>
                     </div>
                     <p className="mb-4 text-sm font-medium leading-relaxed text-slate-600">{item.desc}</p>
+                    {item.calculation && (
+                      <div className="rounded-lg bg-slate-50 p-3 text-sm leading-6 text-slate-700 break-words">
+                        <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[#52715f]">Calculation</p>
+                        <p>{item.calculation}</p>
+                      </div>
+                    )}
                   </div>
                   <div className="flex items-center justify-end pt-4 mt-2 border-t border-slate-100">
                     <div className="min-w-[3rem] rounded-lg border border-[#e7ebe5] bg-[#f6f7f4] px-4 py-1 text-center font-mono text-3xl font-light text-[#315d4c]">
@@ -1113,6 +1204,7 @@ export default function NumeroScope() {
                   <p className="text-xs font-bold uppercase tracking-wider text-[#52715f]">Highlight year</p>
                   <p className="mt-2 text-3xl font-light">{displayedReport.highlightYear}</p>
                   <p className="mt-1 text-sm text-slate-500">For ages {displayedReport.currentAge} to {displayedReport.currentAge + 1}</p>
+                  <p className="mt-2 text-sm text-slate-700">{displayedReport.currentAge} + {displayedReport.currentAge + 1} = {showReduction(displayedReport.currentAge * 2 + 1)}</p>
                 </article>
                 <article className="rounded-xl border border-slate-200 bg-white p-5">
                   <p className="text-xs font-bold uppercase tracking-wider text-[#52715f]">Current energy code</p>
@@ -1125,6 +1217,17 @@ export default function NumeroScope() {
                     </span>
                   </p>
                   <p className="mt-1 text-sm text-slate-500">Age {displayedReport.currentAge}; based on the most-used name</p>
+                  <p className="mt-2 text-sm text-slate-700">{[...displayedReport.energyCode].map(letter => `${letter}(${getCharValue(letter, PYTH_MAP)})`).join(' + ') || 'No active letters'} = {showReduction(displayedReport.energyCodeTotal)}</p>
+                  <details className="mt-2 text-sm text-slate-600">
+                    <summary className="cursor-pointer font-medium text-[#426c58]">Show active-letter cycles</summary>
+                    {Object.entries(getNameParts(inputs.currentName)).filter(([, name]) => name).map(([label, name]) => {
+                      const letters = cleanString(name);
+                      const cycle = [...letters].reduce((sum, letter) => sum + getCharValue(letter, PYTH_MAP), 0);
+                      const position = Math.max(0, displayedReport.currentAge - 1) % cycle;
+                      const active = getActiveTransitLetter(name, Math.max(0, displayedReport.currentAge - 1));
+                      return <p key={label} className="mt-2 break-words capitalize">{label}: {[...letters].map(letter => `${letter}(${getCharValue(letter, PYTH_MAP)})`).join(' + ')} = {cycle}-year cycle; position {position + 1}; active letter {active?.letter}.</p>;
+                    })}
+                  </details>
                 </article>
               </div>
 
@@ -1154,8 +1257,8 @@ export default function NumeroScope() {
                           <td className="px-3 py-2">{row.physical ? `${row.physical.value} (${row.physical.letter})` : '—'}</td>
                           <td className="px-3 py-2">{row.mental ? `${row.mental.value} (${row.mental.letter})` : '—'}</td>
                           <td className="px-3 py-2">{row.spiritual ? `${row.spiritual.value} (${row.spiritual.letter})` : '—'}</td>
-                          <td className="px-3 py-2">{row.hiddenEssence}</td>
-                          <td className="px-3 py-2">{formatNumber(row.essence)}</td>
+                          <td className="px-3 py-2">{[row.physical, row.mental, row.spiritual].filter((letter): letter is TransitLetter => letter !== null).map(letter => letter.value).join(' + ') || '0'} = {row.hiddenEssence}</td>
+                          <td className="px-3 py-2">{row.hiddenEssence === 11 || row.hiddenEssence === 22 ? `${row.hiddenEssence} (master number)` : showReduction(row.hiddenEssence)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1179,7 +1282,7 @@ export default function NumeroScope() {
                         {displayedReport.milestones.map(row => (
                           <tr key={row.step} className="border-t border-slate-100">
                             <td className="px-2 py-2">{row.step}</td><td className="px-2 py-2">{row.letter}</td>
-                            <td className="px-2 py-2">{row.startYear}</td><td className="px-2 py-2">{row.overtone}</td><td className="px-2 py-2">{row.milestoneYear}</td>
+                            <td className="px-2 py-2">{row.startYear}</td><td className="px-2 py-2">{showReduction(row.startYear)}</td><td className="px-2 py-2">{row.startYear} + {row.overtone} = {row.milestoneYear}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1195,6 +1298,18 @@ export default function NumeroScope() {
                       <div key={segment.name}>
                         <h3 className="text-sm font-semibold text-slate-700">{segment.name}</h3>
                         <p className="text-sm leading-6 text-slate-600">{segment.ages.join(', ')}</p>
+                        <details className="mt-1 text-sm text-slate-600">
+                          <summary className="cursor-pointer font-medium text-[#426c58]">Show each addition</summary>
+                          <ol className="mt-2 max-h-48 space-y-1 overflow-auto">
+                            {segment.ages.map((age, index) => {
+                              const parts = getNameParts(inputs.birthName);
+                              const part = segment.name === 'First name' ? parts.first : segment.name === 'Middle name' ? parts.middle : parts.last;
+                              const letters = cleanString(part);
+                              const letter = letters[index % letters.length];
+                              return <li key={`${index}-${age}`}>{index === 0 ? 0 : segment.ages[index - 1]} + {letter}({getCharValue(letter, PYTH_MAP)}) = {age}</li>;
+                            })}
+                          </ol>
+                        </details>
                       </div>
                     ))}
                     <div className="border-t border-slate-100 pt-3">
@@ -1229,6 +1344,8 @@ export default function NumeroScope() {
                       <p className="text-sm font-semibold text-slate-700">{component.name}</p>
                       <p className="mt-1 text-2xl font-light">{component.count}</p>
                       <p className="text-sm text-[#426c58]">{component.strength}</p>
+                      <p className="mt-2 text-xs leading-5 text-slate-600">Letters: {[...cleanString(inputs.birthName)].filter(letter => EXPRESSION_STYLES[letter] === component.name).join(', ') || 'none'}</p>
+                      <p className="text-xs leading-5 text-slate-600">Largest count: {Math.max(...displayedReport.expressionComponents.map(item => item.count))}; 60% = {Math.max(...displayedReport.expressionComponents.map(item => item.count)) * 0.6}, 25% = {Math.max(...displayedReport.expressionComponents.map(item => item.count)) * 0.25}.</p>
                     </div>
                   ))}
                 </div>
@@ -1251,12 +1368,12 @@ export default function NumeroScope() {
                             const total = letters.reduce((sum, letter) => sum + letter.value, 0);
                             return (
                               <td key={attribute} className="px-3 py-3">
-                                <span className="block text-slate-700">{letters.map(letter => letter.letter).join(', ') || '—'}</span>
-                                <span className="text-xs text-slate-500">{total} / {formatNumber(reduceNumber(total))}</span>
+                                <span className="block text-slate-700">{letters.map(letter => `${letter.letter}(${letter.value})`).join(' + ') || '—'}</span>
+                                <span className="text-xs text-slate-500">{showReduction(total)}</span>
                               </td>
                             );
                           })}
-                          <td className="px-3 py-3 font-medium">{realm.total} / {formatNumber(realm.reduced)}</td>
+                          <td className="px-3 py-3 font-medium">{displayedReport.energyRealms.letters.filter(letter => letter.realm === realm.name).map(letter => letter.value).join(' + ') || '0'} = {showReduction(realm.total)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1265,7 +1382,7 @@ export default function NumeroScope() {
                 <div className="mt-4 flex flex-wrap gap-3">
                   {displayedReport.energyRealms.attributes.map(attribute => (
                     <span key={attribute.name} className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
-                      {attribute.name}: {attribute.total} / {formatNumber(attribute.reduced)}
+                      {attribute.name}: {displayedReport.energyRealms.letters.filter(letter => letter.attribute === attribute.name).map(letter => `${letter.letter}(${letter.value})`).join(' + ') || '0'} = {showReduction(attribute.total)}
                     </span>
                   ))}
                 </div>
@@ -1284,6 +1401,13 @@ export default function NumeroScope() {
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#52715f]">04 · Birth-date chart</p>
                 <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#25352e]">Pythagorean square</h2>
                 <p className="mt-1 text-sm text-slate-500">Working numbers: {displayedReport.psychomatrix.workingNumbers.join(', ')}. Final digit string: {displayedReport.psychomatrix.digitString}</p>
+                <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700">
+                  <p>First working number: {[...`${Number(inputs.day)}${Number(inputs.month)}${Number(inputs.year)}`].join(' + ')} = {displayedReport.psychomatrix.workingNumbers[0]}</p>
+                  <p>Second working number: {showReduction(displayedReport.psychomatrix.workingNumbers[0])}</p>
+                  <p>Third working number: {displayedReport.psychomatrix.workingNumbers[0]} − (2 × {String(Number(inputs.day))[0]}) = {displayedReport.psychomatrix.workingNumbers[2]}</p>
+                  <p>Fourth working number: {showReduction(displayedReport.psychomatrix.workingNumbers[2])}</p>
+                  <p>Final string: {`${Number(inputs.day)}${Number(inputs.month)}${Number(inputs.year)}`} + {displayedReport.psychomatrix.workingNumbers.join(' + ')} = {displayedReport.psychomatrix.digitString} (joined together)</p>
+                </div>
               </div>
               <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
                 <div className="grid grid-cols-3 gap-2">
@@ -1308,6 +1432,7 @@ export default function NumeroScope() {
                         <span className="rounded-md bg-[#eef4ec] px-2 py-1 font-mono text-[#315d4c]">{line.count}</span>
                       </div>
                       <p className="mt-2 text-sm text-slate-500">{line.description}</p>
+                      <p className="mt-1 text-xs text-slate-600">{(line.description.match(/\d/g) ?? []).map(digit => `${digit}s: ${displayedReport.psychomatrix.counts[Number(digit)]}`).join(' + ')} = {line.count}</p>
                     </article>
                   ))}
                 </div>
@@ -1332,9 +1457,12 @@ export default function NumeroScope() {
                           <p className="font-semibold text-slate-700">{bridge.name}</p>
                           <p className="mt-1 font-normal text-slate-500">{bridge.description}</p>
                         </th>
-                        <td className="px-4 py-3">{bridge.leftLabel}: {formatNumber(bridge.leftValue)}</td>
-                        <td className="px-4 py-3">{bridge.rightLabel}: {formatNumber(bridge.rightValue)}</td>
-                        <td className="px-4 py-3 font-mono font-semibold text-[#315d4c]">{bridge.value}</td>
+                        <td className="px-4 py-3">{bridge.leftLabel}: {formatNumber(bridge.leftValue)}{bridge.leftCalculation && <p className="mt-1 text-xs leading-5 text-slate-500">{bridge.leftCalculation}</p>}</td>
+                        <td className="px-4 py-3">{bridge.rightLabel}: {formatNumber(bridge.rightValue)}{bridge.rightCalculation && <p className="mt-1 text-xs leading-5 text-slate-500">{bridge.rightCalculation}</p>}</td>
+                        <td className="px-4 py-3">
+                          <p className="font-mono font-semibold text-[#315d4c]">|{bridge.leftValue} − {bridge.rightValue}| = {bridge.value}</p>
+                          <p className="mt-1 text-xs text-slate-500">{BRIDGE_MEANINGS[bridge.value] ?? 'The reference does not provide an interpretation for this bridge number.'}</p>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -1362,6 +1490,9 @@ export default function NumeroScope() {
                 </div>
               ) : (
                 <p className="mt-2 text-sm text-slate-500">Enter a house or apartment number above to calculate its number. Do not include the street name.</p>
+              )}
+              {displayedReport.houseNumber && (
+                <p className="mt-4 text-sm leading-6 text-slate-700">Calculation: {(displayedReport.houseNumber.input.toUpperCase().match(/[A-Z0-9]/g) ?? []).map(char => /\d/.test(char) ? char : `${char}(${getCharValue(char, PYTH_MAP)})`).join(' + ')} = {showReduction(displayedReport.houseNumber.total)}</p>
               )}
             </section>
 
