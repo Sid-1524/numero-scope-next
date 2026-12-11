@@ -955,7 +955,6 @@ export default function NumeroScope() {
   }, [inputs]);
 
   const displayedReport = reportResult ?? calculate;
-  const profileName = inputs.birthName.trim() || 'your profile';
 
   const handleLogout = async () => {
         try {
@@ -1124,17 +1123,11 @@ export default function NumeroScope() {
         
         {/* Input Form */}
         <section id="profile-form" className="mb-8 scroll-mt-24 transition-all duration-300">
-          <div className={`mb-6 ${showReport ? 'px-1' : 'sm:mb-6'}`}>
-            {showReport && <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-[#52715f]">Profile details</p>}
-            <h1 className="text-2xl font-semibold tracking-tight text-[#25352e] sm:text-3xl">
-              {showReport ? 'Your details' : 'New profile'}
-            </h1>
-            {showReport && (
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
-                Update the details below, then generate a fresh report when you are ready.
-              </p>
-            )}
-          </div>
+          {!showReport && (
+            <div className="mb-6">
+              <h1 className="text-2xl font-semibold tracking-tight text-[#25352e] sm:text-3xl">New profile</h1>
+            </div>
+          )}
           <form
             onSubmit={(event) => {
               event.preventDefault();
@@ -1210,20 +1203,6 @@ export default function NumeroScope() {
 
         {showReport && displayedReport && (
           <div className="animate-in fade-in slide-in-from-bottom-10 duration-700">
-            <section className="mb-6 rounded-2xl border border-[#dce6db] bg-[#eaf0e8] p-5 sm:p-7">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#52715f]">Your report</p>
-              <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-                <div>
-                  <h2 className="text-2xl font-semibold tracking-tight text-[#25352e] sm:text-3xl">{profileName}</h2>
-                  <p className="mt-1 text-sm text-[#52655b]">Birth date · {inputs.day}/{inputs.month}/{inputs.year}</p>
-                </div>
-                <a href="#profile-form" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#cbd9cb] bg-white/80 px-4 py-2 text-sm font-medium text-[#315d4c] transition-colors hover:bg-white">
-                  <User size={16} />
-                  Edit details
-                </a>
-              </div>
-            </section>
-
             <nav aria-label="Report sections" className="sticky top-[65px] z-30 -mx-4 mb-8 overflow-x-auto border-y border-[#e4e9e2] bg-[#f5f6f2]/95 px-4 py-3 backdrop-blur-md sm:top-[69px] sm:mx-0 sm:rounded-xl sm:border sm:px-3">
               <ul className="flex min-w-max items-center gap-2">
                 {[
