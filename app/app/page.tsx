@@ -362,6 +362,59 @@ const getCurrentAge = (day: number, month: number, year: number, today = new Dat
   return age;
 };
 
+function RedLetterChart({
+  birthName,
+  segments,
+  overlappingAges,
+}: {
+  birthName: string;
+  segments: CalculationResult['redLetterAges'];
+  overlappingAges: number[];
+}) {
+  const parts = getNameParts(birthName);
+  const charts = segments.map(segment => ({
+    ...segment,
+    letters: cleanString(segment.name === 'First name' ? parts.first : segment.name === 'Middle name' ? parts.middle : parts.last),
+  })).filter(segment => segment.letters.length > 0);
+  const rows = Math.max(0, ...charts.map(chart => Math.ceil(chart.ages.length / chart.letters.length)));
+  const repeated = new Set(overlappingAges);
+
+  return (
+    <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200">
+      <table className="w-full border-collapse text-center text-sm">
+        <caption className="sr-only">Cumulative red-letter ages by birth-name letter; repeated ages are highlighted</caption>
+        <thead>
+          <tr className="bg-[#eaf0e8] text-slate-700">
+            {charts.map(chart => <th key={chart.name} scope="colgroup" colSpan={chart.letters.length} className="border border-slate-200 px-3 py-2">{chart.name}</th>)}
+          </tr>
+          <tr className="bg-[#f3d9ce] text-slate-800">
+            {charts.flatMap(chart => [...chart.letters].map((letter, index) => (
+              <th key={`${chart.name}-${index}`} scope="col" className="min-w-12 border border-slate-200 px-2 py-2">
+                {letter}<span className="block text-xs font-normal">{getCharValue(letter, PYTH_MAP)}</span>
+              </th>
+            )))}
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: rows }, (_, row) => (
+            <tr key={row}>
+              {charts.flatMap(chart => [...chart.letters].map((letter, index) => {
+                const age = chart.ages[row * chart.letters.length + index];
+                const isRepeated = age !== undefined && repeated.has(age);
+                return (
+                  <td key={`${chart.name}-${index}`} aria-label={age === undefined ? undefined : `${chart.name}, ${letter}, age ${age}${isRepeated ? ', repeated across name parts' : ''}`} className={`border border-slate-200 px-2 py-2 ${isRepeated ? 'bg-rose-50 font-semibold text-rose-800' : 'text-slate-700'}`}>
+                    {age ?? ''}
+                  </td>
+                );
+              }))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 // --- MAIN COMPONENT ---
 
 export default function NumeroScope() {
@@ -1337,7 +1390,7 @@ export default function NumeroScope() {
                 )}
               </div>
 
-              <div className="grid gap-5 lg:grid-cols-2">
+              <div className="grid gap-5">
                 <div className="rounded-xl border border-slate-200 bg-white p-5">
                   <h3 className="font-semibold text-slate-800">Milestone years & overtones</h3>
                   <p className="mt-1 text-xs text-slate-500">Method: year digits and birth-name letter count · no letter chart</p>
@@ -1362,7 +1415,9 @@ export default function NumeroScope() {
                 <div className="rounded-xl border border-slate-200 bg-white p-5">
                   <h3 className="font-semibold text-slate-800">Red-letter ages</h3>
                   <p className="mt-1 text-xs text-slate-500">Method: Pythagorean letter values</p>
-                  <p className="mt-3 text-sm text-slate-500">Cumulative letter values repeat through age 100; ages appearing in multiple name parts are highlighted.</p>
+                  <p className="mt-3 text-sm text-slate-500">Add each letter value to the previous age, then start the next row with the first letter again. Each name part is calculated separately through age 100.</p>
+                  <p className="mt-2 text-sm text-slate-500">Ages highlighted in red appear in more than one name part. Scroll across to see all name columns.</p>
+                  <RedLetterChart birthName={inputs.birthName} segments={displayedReport.redLetterAges} overlappingAges={displayedReport.overlappingAges} />
                   <div className="mt-4 space-y-3">
                     {displayedReport.redLetterAges.map(segment => (
                       <div key={segment.name}>
