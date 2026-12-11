@@ -1123,11 +1123,6 @@ export default function NumeroScope() {
         
         {/* Input Form */}
         <section id="profile-form" className="mb-8 scroll-mt-24 transition-all duration-300">
-          {!showReport && (
-            <div className="mb-6">
-              <h1 className="text-2xl font-semibold tracking-tight text-[#25352e] sm:text-3xl">New profile</h1>
-            </div>
-          )}
           <form
             onSubmit={(event) => {
               event.preventDefault();
