@@ -1147,6 +1147,7 @@ export default function NumeroScope() {
             <nav aria-label="Report sections" className="sticky top-[65px] z-30 -mx-4 mb-8 overflow-x-auto border-y border-[#e4e9e2] bg-[#f5f6f2]/95 px-4 py-3 backdrop-blur-md sm:top-[69px] sm:mx-0 sm:rounded-xl sm:border sm:px-3">
               <ul className="flex min-w-max items-center gap-2">
                 {[
+                  ['calculation-tables', 'Calculation tables'],
                   ['core-numbers', 'Core numbers'],
                   ['annual-cycles', 'Annual cycles'],
                   ['name-patterns', 'Name patterns'],
@@ -1162,6 +1163,37 @@ export default function NumeroScope() {
                 ))}
               </ul>
             </nav>
+
+            <section id="calculation-tables" className="scroll-mt-32 mb-10 space-y-4">
+              <div>
+                <h2 className="text-2xl font-semibold tracking-tight text-[#25352e]">Letter value tables</h2>
+                <p className="mt-1 text-sm text-slate-500">Use these charts to follow the name calculations throughout your report.</p>
+              </div>
+              <div className="grid gap-4 lg:grid-cols-2">
+                {[
+                  { name: 'Pythagorean', system: PYTHAGOREAN },
+                  { name: 'Chaldean', system: CHALDEAN },
+                ].map(({ name, system }) => (
+                  <article key={name} className="rounded-2xl border border-[#e2e7df] bg-white p-5">
+                    <h3 className="text-lg font-semibold text-slate-800">{name} letter values</h3>
+                    <table className="mt-3 w-full text-left text-sm">
+                      <thead className="bg-slate-100 text-xs uppercase text-slate-600">
+                        <tr><th scope="col" className="px-3 py-2">Number</th><th scope="col" className="px-3 py-2">Letters</th></tr>
+                      </thead>
+                      <tbody>
+                        {Object.entries(system).map(([number, letters]) => (
+                          <tr key={number} className="border-t border-slate-100">
+                            <th scope="row" className="px-3 py-2 font-semibold text-[#315d4c]">{number}</th>
+                            <td className="px-3 py-2 text-slate-700">{letters.join(', ')}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {name === 'Chaldean' && <p className="mt-3 text-xs text-slate-500">The Chaldean letter chart uses values 1–8.</p>}
+                  </article>
+                ))}
+              </div>
+            </section>
 
             <div id="core-numbers" className="scroll-mt-32 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {displayedReport.items.map((item) => (
@@ -1337,6 +1369,18 @@ export default function NumeroScope() {
               </div>
               <article className="rounded-xl border border-slate-200 bg-white p-5">
                 <h3 className="text-lg font-semibold">Expression style</h3>
+                <h4 className="mt-4 text-sm font-semibold text-slate-700">Expression style letter table</h4>
+                <table className="mt-2 w-full text-left text-sm">
+                  <thead className="bg-slate-100 text-xs uppercase text-slate-600"><tr><th scope="col" className="px-3 py-2">Component</th><th scope="col" className="px-3 py-2">Letters</th></tr></thead>
+                  <tbody>
+                    {EXPRESSION_COMPONENT_NAMES.map(name => (
+                      <tr key={name} className="border-t border-slate-100">
+                        <th scope="row" className="px-3 py-2 font-medium">{name}</th>
+                        <td className="px-3 py-2">{Object.entries(EXPRESSION_STYLES).filter(([, style]) => style === name).map(([letter]) => letter).sort().join(', ')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
                 <p className="mt-1 text-sm text-slate-500">Strength is classified against the largest component: Strong at 60% or more, Weak below 25%, otherwise Average.</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {displayedReport.expressionComponents.map(component => (
@@ -1354,6 +1398,25 @@ export default function NumeroScope() {
               <article className="rounded-xl border border-slate-200 bg-white p-5">
                 <h3 className="text-lg font-semibold">Energy Realms</h3>
                 <p className="mt-1 text-sm text-slate-500">Each birth-name letter is grouped by realm and attribute; totals show the Pythagorean sum and its reduced value.</p>
+                <h4 className="mt-4 text-sm font-semibold text-slate-700">Energy realms letter table</h4>
+                <div className="mt-2 overflow-x-auto">
+                  <table className="w-full min-w-[480px] text-left text-sm">
+                    <thead className="bg-slate-100 text-xs uppercase text-slate-600">
+                      <tr><th scope="col" className="px-3 py-2">Realm</th>{['Creative', 'Adaptability', 'Grounded'].map(attribute => <th scope="col" key={attribute} className="px-3 py-2">{attribute}</th>)}</tr>
+                    </thead>
+                    <tbody>
+                      {['Action', 'Intelligence', 'Feelings', 'Higher Self'].map(realm => (
+                        <tr key={realm} className="border-t border-slate-100">
+                          <th scope="row" className="px-3 py-2 font-medium">{realm}</th>
+                          {['Creative', 'Adaptability', 'Grounded'].map(attribute => (
+                            <td key={attribute} className="px-3 py-2">{Object.entries(ENERGY_REALMS).filter(([, classification]) => classification.realm === realm && classification.attribute === attribute).map(([letter]) => letter).sort().join(', ') || '—'}</td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <h4 className="mt-5 text-sm font-semibold text-slate-700">Your energy realms calculation</h4>
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full min-w-[680px] text-left text-sm">
                     <thead className="bg-slate-100 text-xs uppercase text-slate-600">
@@ -1400,6 +1463,19 @@ export default function NumeroScope() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#52715f]">04 · Birth-date chart</p>
                 <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#25352e]">Pythagorean square</h2>
+                <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+                  <h3 className="text-sm font-semibold text-slate-700">Square reference table</h3>
+                  <p className="mt-1 text-sm text-slate-500">Each digit is counted in its matching cell.</p>
+                  <table className="mt-3 w-full table-fixed text-left text-sm" aria-label="Pythagorean square reference">
+                    <tbody>
+                      {[[1, 4, 7], [2, 5, 8], [3, 6, 9]].map(row => (
+                        <tr key={row.join('-')}>
+                          {row.map(number => <td key={number} className="border border-slate-200 p-2 align-top"><span className="font-semibold text-[#315d4c]">{number}</span><span className="block text-xs text-slate-600">{PSYCHOMATRIX_CELLS[number - 1].name}</span></td>)}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
                 <p className="mt-1 text-sm text-slate-500">Working numbers: {displayedReport.psychomatrix.workingNumbers.join(', ')}. Final digit string: {displayedReport.psychomatrix.digitString}</p>
                 <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700">
                   <p>First working number: {[...`${Number(inputs.day)}${Number(inputs.month)}${Number(inputs.year)}`].join(' + ')} = {displayedReport.psychomatrix.workingNumbers[0]}</p>
