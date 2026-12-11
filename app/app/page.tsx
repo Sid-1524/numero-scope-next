@@ -180,6 +180,33 @@ const ENERGY_REALMS: Record<string, { realm: string; attribute: string }> = {
 
 const VOWELS: string[] = ['A', 'E', 'I', 'O', 'U'];
 const EXPRESSION_COMPONENT_NAMES = ['Physical', 'Mental', 'Emotional', 'Intuitive'];
+const CORE_CALCULATION_METHODS: Record<number, string> = {
+  1: 'Birth date · no letter chart',
+  2: 'Pythagorean letter values',
+  3: 'Chaldean letter values',
+  4: 'Pythagorean letter values',
+  5: 'Chaldean letter values',
+  6: 'Pythagorean letter values + birth date',
+  7: 'Chaldean letter values + birth date',
+  8: 'Pythagorean letter values',
+  9: 'Chaldean letter values',
+  10: 'Pythagorean letter values',
+  11: 'Chaldean letter values',
+  12: 'Pythagorean letter values',
+  13: 'Chaldean letter values',
+  14: 'Pythagorean letter values',
+  15: 'Chaldean letter values',
+  16: 'Pythagorean letter values',
+  17: 'Chaldean letter values',
+  18: 'Pythagorean letter values',
+  19: 'Chaldean letter values',
+  20: 'Pythagorean letter values + birth date',
+  21: 'Chaldean letter values + birth date',
+  22: 'Birth-name letter count · no letter chart',
+  23: 'Most-used-name letter count · no letter chart',
+  24: 'Birth date · no letter chart',
+  25: 'Birth date · no letter chart',
+};
 const PSYCHOMATRIX_CELLS = [
   { number: 1, name: 'Character', description: 'Nature and willpower.' },
   { number: 2, name: 'Energy', description: 'Practical energy for daily life.' },
@@ -1193,6 +1220,12 @@ export default function NumeroScope() {
                   </article>
                 ))}
               </div>
+              <div className="rounded-2xl border border-[#e2e7df] bg-white p-5 text-sm leading-6 text-slate-700">
+                <h3 className="text-lg font-semibold text-slate-800">Which system is used?</h3>
+                <p className="mt-2"><strong>Pythagorean:</strong> Pythagorean core numbers and bridges, name transits, energy code, red-letter ages, energy realm totals, and letters in the home number.</p>
+                <p className="mt-1"><strong>Chaldean:</strong> Chaldean core numbers and bridges.</p>
+                <p className="mt-1"><strong>Other methods:</strong> Birth-date and age calculations use digits rather than a letter chart. Expression style uses its own letter groups, and the Pythagorean square uses a birth-date digit-counting method.</p>
+              </div>
             </section>
 
             <div id="core-numbers" className="scroll-mt-32 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -1203,6 +1236,7 @@ export default function NumeroScope() {
                       <h3 className="text-xs font-bold tracking-wider uppercase text-[#52715f]">{item.name}</h3>
                       <span className="text-xs font-mono text-slate-400">#{item.id}</span>
                     </div>
+                    <p className="mb-3 text-xs font-semibold text-[#426c58]">Method: {CORE_CALCULATION_METHODS[item.id]}</p>
                     <p className="mb-4 text-sm font-medium leading-relaxed text-slate-600">{item.desc}</p>
                     {item.calculation && (
                       <div className="rounded-lg bg-slate-50 p-3 text-sm leading-6 text-slate-700 break-words">
@@ -1224,7 +1258,7 @@ export default function NumeroScope() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#52715f]">02 · Timing</p>
                 <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#25352e]">Annual cycles & current phase</h2>
-                <p className="mt-1 text-sm text-slate-500">Name transits use the Pythagorean values and the birth-name segments.</p>
+                <p className="mt-1 text-sm text-slate-500">Essence transits use Pythagorean values and birth-name segments; the energy code uses Pythagorean values and the most-used name. Age and year calculations use digits.</p>
               </div>
               <div className="grid gap-4 md:grid-cols-3">
                 <article className="rounded-xl border border-slate-200 bg-white p-5">
@@ -1234,12 +1268,14 @@ export default function NumeroScope() {
                 </article>
                 <article className="rounded-xl border border-slate-200 bg-white p-5">
                   <p className="text-xs font-bold uppercase tracking-wider text-[#52715f]">Highlight year</p>
+                  <p className="mt-1 text-xs text-slate-500">Method: current and next age · no letter chart</p>
                   <p className="mt-2 text-3xl font-light">{displayedReport.highlightYear}</p>
                   <p className="mt-1 text-sm text-slate-500">For ages {displayedReport.currentAge} to {displayedReport.currentAge + 1}</p>
                   <p className="mt-2 text-sm text-slate-700">{displayedReport.currentAge} + {displayedReport.currentAge + 1} = {showReduction(displayedReport.currentAge * 2 + 1)}</p>
                 </article>
                 <article className="rounded-xl border border-slate-200 bg-white p-5">
                   <p className="text-xs font-bold uppercase tracking-wider text-[#52715f]">Current energy code</p>
+                  <p className="mt-1 text-xs text-slate-500">Method: Pythagorean letter values</p>
                   <p className="mt-2 text-3xl font-light">
                     {displayedReport.energyCode || '—'}
                     <span className="ml-2 text-xl text-slate-500">
@@ -1304,6 +1340,7 @@ export default function NumeroScope() {
               <div className="grid gap-5 lg:grid-cols-2">
                 <div className="rounded-xl border border-slate-200 bg-white p-5">
                   <h3 className="font-semibold text-slate-800">Milestone years & overtones</h3>
+                  <p className="mt-1 text-xs text-slate-500">Method: year digits and birth-name letter count · no letter chart</p>
                   <p className="mt-3 text-sm text-slate-500">The birth year advances by its reduced digit sum once for every letter in the birth name.</p>
                   <div className="mt-4 max-h-80 overflow-auto">
                     <table className="w-full text-left text-sm">
@@ -1324,6 +1361,7 @@ export default function NumeroScope() {
 
                 <div className="rounded-xl border border-slate-200 bg-white p-5">
                   <h3 className="font-semibold text-slate-800">Red-letter ages</h3>
+                  <p className="mt-1 text-xs text-slate-500">Method: Pythagorean letter values</p>
                   <p className="mt-3 text-sm text-slate-500">Cumulative letter values repeat through age 100; ages appearing in multiple name parts are highlighted.</p>
                   <div className="mt-4 space-y-3">
                     {displayedReport.redLetterAges.map(segment => (
@@ -1369,6 +1407,7 @@ export default function NumeroScope() {
               </div>
               <article className="rounded-xl border border-slate-200 bg-white p-5">
                 <h3 className="text-lg font-semibold">Expression style</h3>
+                <p className="mt-1 text-sm text-slate-500">Method: expression style letter groups · no numerical letter values</p>
                 <h4 className="mt-4 text-sm font-semibold text-slate-700">Expression style letter table</h4>
                 <table className="mt-2 w-full text-left text-sm">
                   <thead className="bg-slate-100 text-xs uppercase text-slate-600"><tr><th scope="col" className="px-3 py-2">Component</th><th scope="col" className="px-3 py-2">Letters</th></tr></thead>
@@ -1397,6 +1436,7 @@ export default function NumeroScope() {
 
               <article className="rounded-xl border border-slate-200 bg-white p-5">
                 <h3 className="text-lg font-semibold">Energy Realms</h3>
+                <p className="mt-1 text-sm text-slate-500">Method: energy realm letter groups + Pythagorean letter values</p>
                 <p className="mt-1 text-sm text-slate-500">Each birth-name letter is grouped by realm and attribute; totals show the Pythagorean sum and its reduced value.</p>
                 <h4 className="mt-4 text-sm font-semibold text-slate-700">Energy realms letter table</h4>
                 <div className="mt-2 overflow-x-auto">
@@ -1463,6 +1503,7 @@ export default function NumeroScope() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#52715f]">04 · Birth-date chart</p>
                 <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#25352e]">Pythagorean square</h2>
+                <p className="mt-1 text-sm text-slate-500">Method: psychomatrix working numbers and birth-date digit counts · no letter chart</p>
                 <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
                   <h3 className="text-sm font-semibold text-slate-700">Square reference table</h3>
                   <p className="mt-1 text-sm text-slate-500">Each digit is counted in its matching cell.</p>
@@ -1519,7 +1560,7 @@ export default function NumeroScope() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#52715f]">05 · Connections</p>
                 <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#25352e]">Bridge numbers</h2>
-                <p className="mt-1 text-sm text-slate-500">Each bridge is the absolute difference between its two core numbers. Name-based bridge values use the birth name.</p>
+                <p className="mt-1 text-sm text-slate-500">Each bridge is the absolute difference between its two core numbers. Name-based bridge values use the birth name. Pythagorean and Chaldean bridges use their respective letter charts; the Soul Mission / Soul Gift bridge uses the birth date only.</p>
               </div>
               <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table className="w-full min-w-[700px] text-left text-sm">
@@ -1549,6 +1590,7 @@ export default function NumeroScope() {
             <section id="home-number" className="scroll-mt-32 mt-14 rounded-2xl border border-[#e2e7df] bg-white p-5 sm:p-6">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#52715f]">06 · Your space</p>
               <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#25352e]">Home number</h2>
+              <p className="mt-1 text-sm text-slate-500">Method: address digits + Pythagorean letter values</p>
               {displayedReport.houseNumber ? (
                 <div className="mt-3 flex flex-wrap items-end gap-6">
                   <div>
