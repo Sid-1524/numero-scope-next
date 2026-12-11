@@ -421,117 +421,115 @@ function RedLetterChart({
   );
 }
 
-async function downloadReportPdf(inputs: Inputs, report: CalculationResult): Promise<void> {
-  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+async function downloadReportPdf(inputs: Inputs): Promise<void> {
+  const [{ jsPDF }, { toCanvas }] = await Promise.all([
     import('jspdf'),
-    import('jspdf-autotable'),
+    import('html-to-image'),
   ]);
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const width = doc.internal.pageSize.getWidth();
-  const height = doc.internal.pageSize.getHeight();
-  const margin = 14;
-  let cursor = 18;
-  const text = (value: unknown): string => String(value ?? '')
-    .replace(/→/g, ' -> ').replace(/[–—−]/g, '-').replace(/[‘’]/g, "'")
-    .replace(/[“”]/g, '"').replace(/·/g, '|').replace(/×/g, 'x')
-    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^\x20-\x7e\n]/g, '?');
-  const heading = (title: string) => {
-    if (cursor > height - 45) { doc.addPage(); cursor = 18; }
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(13);
-    doc.setTextColor(37, 66, 53);
-    doc.text(text(title), margin, cursor);
-    cursor += 5;
-  };
-  const table = (title: string, columns: string[], rows: (string | number)[][]) => {
-    heading(title);
-    autoTable(doc, {
-      startY: cursor,
-      head: [columns.map(text)],
-      body: rows.map(row => row.map(text)),
-      margin: { left: margin, right: margin, top: 14, bottom: 16 },
-      styles: { font: 'helvetica', fontSize: 8, cellPadding: 2, overflow: 'linebreak', valign: 'top' },
-      headStyles: { fillColor: [49, 93, 76], textColor: 255 },
-      alternateRowStyles: { fillColor: [246, 248, 245] },
-      rowPageBreak: 'avoid',
-      theme: 'striped',
+  await document.fonts.ready;
+
+  // Render a separate, expanded copy so scrolling regions and hidden details
+  // never change the report that the user is viewing.
+  const container = document.createElement('div');
+  Object.assign(container.style, {
+    position: 'absolute',
+    left: '-100000px',
+    top: '0',
+    width: '1100px',
+    background: '#f5f6f2',
+    color: '#202c29',
+    pointerEvents: 'none',
+  });
+  container.setAttribute('aria-hidden', 'true');
+  document.body.appendChild(container);
+
+  try {
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const margin = 10;
+    const pdfWidth = doc.internal.pageSize.getWidth() - margin * 2;
+    const pdfHeight = doc.internal.pageSize.getHeight() - margin * 2;
+    let hasPage = false;
+    let pageY = margin;
+    const sectionIds = ['calculation-tables', 'core-numbers', 'annual-cycles', 'name-patterns', 'psychomatrix', 'bridge-numbers', 'home-number'];
+    const sections = sectionIds.map(id => {
+      const original = document.getElementById(id);
+      if (!original) throw new Error('Report section is unavailable');
+      return original.cloneNode(true) as HTMLElement;
     });
-    cursor = (doc as typeof doc & { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 9;
-  };
 
-  doc.setFont('helvetica', 'bold');
-  doc.setFontSize(20);
-  doc.setTextColor(37, 66, 53);
-  doc.text('NumeroScope report', margin, cursor);
-  cursor += 7;
-  doc.setFont('helvetica', 'normal');
-  doc.setFontSize(10);
-  doc.setTextColor(70, 80, 75);
-  const profileLines = doc.splitTextToSize(text(`Birth name: ${inputs.birthName}\nBirth date: ${inputs.day}/${inputs.month}/${inputs.year}\nSchool name: ${inputs.schoolName}\nMost-used name: ${inputs.currentName}`), width - margin * 2);
-  doc.text(profileLines, margin, cursor);
-  cursor += profileLines.length * 5 + 8;
+    for (const section of sections) {
+      section.style.margin = '0';
+      section.style.padding = '4px';
+      section.querySelectorAll('[data-pdf-exclude], details').forEach(element => element.remove());
+      section.querySelectorAll<HTMLElement>('[data-pdf-value]').forEach(element => {
+        element.textContent = element.dataset.pdfValue ?? '';
+      });
+      container.appendChild(section);
 
-  for (const [name, system] of [['Pythagorean', PYTHAGOREAN], ['Chaldean', CHALDEAN]] as const) {
-    table(`${name} letter values`, ['Number', 'Letters'], Object.entries(system).map(([number, letters]) => [number, letters.join(', ')]));
+      // Expand the timeline and wide charts instead of exporting only the
+      // portion visible in a scroll box.
+      section.querySelectorAll<HTMLElement>('*').forEach(element => {
+        const style = window.getComputedStyle(element);
+        if (style.maxHeight !== 'none') element.style.maxHeight = 'none';
+        if (['auto', 'scroll', 'hidden'].includes(style.overflowY)) element.style.overflowY = 'visible';
+        if (['auto', 'scroll', 'hidden'].includes(style.overflowX)) element.style.overflowX = 'visible';
+        if (style.position === 'sticky') element.style.position = 'static';
+      });
+      const sectionWidth = Math.max(1100, section.scrollWidth);
+      const sectionTop = section.getBoundingClientRect().top;
+      const protectedAreas = [...section.querySelectorAll<HTMLElement>('tr, article, #core-numbers > div')]
+        .filter(element => element.tagName !== 'ARTICLE' || !element.querySelector('table, article'))
+        .map(element => {
+          const bounds = element.getBoundingClientRect();
+          return { top: bounds.top - sectionTop, bottom: bounds.bottom - sectionTop };
+        });
+      const breakpoints = protectedAreas
+        .map(area => Math.round(area.bottom))
+        .filter(value => value > 0 && !protectedAreas.some(area => area.top < value - 1 && area.bottom > value + 1))
+        .sort((a, b) => a - b);
+      const canvas = await toCanvas(section, {
+        width: sectionWidth,
+        height: section.scrollHeight,
+        pixelRatio: 1,
+        backgroundColor: '#f5f6f2',
+        fontEmbedCSS: '',
+      });
+      const maxSlice = Math.floor(pdfHeight * canvas.width / pdfWidth);
+      let start = 0;
+      while (start < canvas.height) {
+        if (!hasPage) hasPage = true;
+        if (pageY > margin && doc.internal.pageSize.getHeight() - margin - pageY < 45) {
+          doc.addPage();
+          pageY = margin;
+        }
+        const available = doc.internal.pageSize.getHeight() - margin - pageY;
+        const sliceLimit = Math.min(maxSlice, Math.floor(available * canvas.width / pdfWidth));
+        const limit = Math.min(canvas.height, start + sliceLimit);
+        const safeBreak = breakpoints.filter(value => value > start + sliceLimit * 0.5 && value <= limit).pop();
+        const end = limit === canvas.height ? limit : (safeBreak ?? limit);
+        const slice = document.createElement('canvas');
+        slice.width = canvas.width;
+        slice.height = end - start;
+        const context = slice.getContext('2d');
+        if (!context) throw new Error('Unable to prepare PDF page');
+        context.drawImage(canvas, 0, start, canvas.width, slice.height, 0, 0, canvas.width, slice.height);
+        const sliceHeight = slice.height * pdfWidth / canvas.width;
+        doc.addImage(slice.toDataURL('image/jpeg', 0.92), 'JPEG', margin, pageY, pdfWidth, sliceHeight);
+        pageY += sliceHeight + 5;
+        start = end;
+        if (start < canvas.height) {
+          doc.addPage();
+          pageY = margin;
+        }
+      }
+      section.remove();
+    }
+
+    const filename = cleanStringWithSpaces(inputs.birthName).toLowerCase().replace(/\s+/g, '-') || 'report';
+    doc.save(`numeroscope-${filename}.pdf`);
+  } finally {
+    container.remove();
   }
-  table('Core numbers', ['Number', 'Method', 'Result', 'Calculation'], report.items.map(item => [`${item.name}\n${item.desc}`, CORE_CALCULATION_METHODS[item.id] ?? '', formatNumber(item.val), item.calculation ?? '']));
-  table('Annual cycles and current phase', ['Calculation', 'Result'], [
-    ['Current age', report.currentAge],
-    ['Highlight year', `${report.currentAge} + ${report.currentAge + 1} = ${showReduction(report.currentAge * 2 + 1)}`],
-    ['Current energy code (Pythagorean)', `${[...report.energyCode].map(letter => `${letter}(${getCharValue(letter, PYTH_MAP)})`).join(' + ')} = ${showReduction(report.energyCodeTotal)}`],
-  ]);
-  const transit = (letter: TransitLetter | null) => letter ? `${letter.letter} (${letter.value})` : '-';
-  table('Essence number timeline', ['Year', 'Age', 'Physical', 'Mental', 'Spiritual', 'Hidden', 'Essence'], report.transitYears.map(row => [row.year, row.age, transit(row.physical), transit(row.mental), transit(row.spiritual), row.hiddenEssence, formatNumber(row.essence)]));
-  table('Milestone years and overtones', ['Letter', 'Starting year', 'Overtone', 'Milestone year'], report.milestones.map(row => [row.letter, row.startYear, showReduction(row.startYear), `${row.startYear} + ${row.overtone} = ${row.milestoneYear}`]));
-  const parts = getNameParts(inputs.birthName);
-  for (const segment of report.redLetterAges) {
-    const name = segment.name === 'First name' ? parts.first : segment.name === 'Middle name' ? parts.middle : parts.last;
-    const letters = cleanString(name);
-    if (!letters) continue;
-    const rows = Array.from({ length: Math.ceil(segment.ages.length / letters.length) }, (_, row) =>
-      [...letters].map((_, index) => {
-        const age = segment.ages[row * letters.length + index];
-        return age === undefined ? '' : `${age}${report.overlappingAges.includes(age) ? '*' : ''}`;
-      })
-    );
-    table(`Red-letter ages - ${segment.name} (* = repeated across names)`, [...letters].map(letter => `${letter} (${getCharValue(letter, PYTH_MAP)})`), rows);
-  }
-  table('Red-letter age summary', ['Pattern', 'Ages'], [
-    ['Repeated across name parts', report.overlappingAges.join(', ') || 'None'],
-    ['Consecutive age runs', report.significantAgeRuns.map(run => `${run[0]}-${run[run.length - 1]}`).join(', ') || 'None'],
-  ]);
-  table('Expression style letter groups', ['Component', 'Letters'], EXPRESSION_COMPONENT_NAMES.map(name => [name, Object.entries(EXPRESSION_STYLES).filter(([, style]) => style === name).map(([letter]) => letter).sort().join(', ')]));
-  table('Expression style', ['Component', 'Letters in birth name', 'Count', 'Strength'], report.expressionComponents.map(component => [component.name, [...cleanString(inputs.birthName)].filter(letter => EXPRESSION_STYLES[letter] === component.name).join(', ') || 'None', component.count, component.strength]));
-  const attrs = ['Creative', 'Adaptability', 'Grounded'];
-  table('Energy realms letter groups', ['Realm', ...attrs], ['Action', 'Intelligence', 'Feelings', 'Higher Self'].map(realm => [realm, ...attrs.map(attribute => Object.entries(ENERGY_REALMS).filter(([, value]) => value.realm === realm && value.attribute === attribute).map(([letter]) => letter).sort().join(', ') || '-') ]));
-  table('Energy realms (Pythagorean)', ['Realm', 'Letters and values', 'Total', 'Reduced'], report.energyRealms.realms.map(realm => [realm.name, report.energyRealms.letters.filter(letter => letter.realm === realm.name).map(letter => `${letter.letter}(${letter.value})`).join(' + ') || '-', realm.total, realm.reduced]));
-  table('Energy realm attributes', ['Attribute', 'Letters and values', 'Total', 'Reduced'], report.energyRealms.attributes.map(attribute => [attribute.name, report.energyRealms.letters.filter(letter => letter.attribute === attribute.name).map(letter => `${letter.letter}(${letter.value})`).join(' + ') || '-', attribute.total, attribute.reduced]));
-  const dateDigits = `${Number(inputs.day)}${Number(inputs.month)}${Number(inputs.year)}`;
-  const working = report.psychomatrix.workingNumbers;
-  table('Pythagorean square working numbers', ['Step', 'Calculation'], [
-    ['First', `${[...dateDigits].join(' + ')} = ${working[0]}`],
-    ['Second', showReduction(working[0])],
-    ['Third', `${working[0]} - (2 x ${String(Number(inputs.day))[0]}) = ${working[2]}`],
-    ['Fourth', showReduction(working[2])],
-    ['Final digit string', report.psychomatrix.digitString],
-  ]);
-  table('Pythagorean square cells', ['Digit', 'Quality', 'Count', 'Digits'], PSYCHOMATRIX_CELLS.map(cell => [cell.number, cell.name, report.psychomatrix.counts[cell.number], String(cell.number).repeat(report.psychomatrix.counts[cell.number]) || '-']));
-  table('Pythagorean square lines', ['Line', 'Cells', 'Count'], report.psychomatrix.lines.map(line => [line.name, line.description, line.count]));
-  table('Bridge numbers', ['Bridge', 'First number', 'Second number', 'Difference'], report.bridges.map(bridge => [bridge.name, `${bridge.leftLabel}: ${formatNumber(bridge.leftValue)}\n${bridge.leftCalculation ?? ''}`, `${bridge.rightLabel}: ${formatNumber(bridge.rightValue)}\n${bridge.rightCalculation ?? ''}`, `|${bridge.leftValue} - ${bridge.rightValue}| = ${bridge.value}\n${BRIDGE_MEANINGS[bridge.value] ?? 'Interpretation not provided in the reference.'}`]));
-  if (report.houseNumber) {
-    const house = report.houseNumber;
-    const chars = house.input.toUpperCase().match(/[A-Z0-9]/g) ?? [];
-    table('Home number (Pythagorean letters)', ['House / unit', 'Calculation', 'Result'], [[house.input, `${chars.map(char => /\d/.test(char) ? char : `${char}(${getCharValue(char, PYTH_MAP)})`).join(' + ')} = ${showReduction(house.total)}`, house.number]]);
-  }
-  const pages = doc.getNumberOfPages();
-  for (let page = 1; page <= pages; page++) {
-    doc.setPage(page);
-    doc.setFontSize(8);
-    doc.setTextColor(110);
-    doc.text(`NumeroScope | Page ${page} of ${pages}`, width - margin, height - 8, { align: 'right' });
-  }
-  const filename = cleanStringWithSpaces(inputs.birthName).toLowerCase().replace(/\s+/g, '-') || 'report';
-  doc.save(`numeroscope-${filename}.pdf`);
 }
 
 // --- MAIN COMPONENT ---
@@ -1328,7 +1326,7 @@ export default function NumeroScope() {
                   setDownloadError('');
                   setDownloadingPdf(true);
                   try {
-                    await downloadReportPdf(inputs, displayedReport);
+                    await downloadReportPdf(inputs);
                   } catch {
                     setDownloadError('Could not create the PDF. Please try again.');
                   } finally {
@@ -1390,7 +1388,7 @@ export default function NumeroScope() {
                   </article>
                 ))}
               </div>
-              <div className="rounded-2xl border border-[#e2e7df] bg-white p-5 text-sm leading-6 text-slate-700">
+              <div data-pdf-exclude className="rounded-2xl border border-[#e2e7df] bg-white p-5 text-sm leading-6 text-slate-700">
                 <h3 className="text-lg font-semibold text-slate-800">Which system is used?</h3>
                 <p className="mt-2"><strong>Pythagorean:</strong> Pythagorean core numbers and bridges, name transits, energy code, red-letter ages, energy realm totals, and letters in the home number.</p>
                 <p className="mt-1"><strong>Chaldean:</strong> Chaldean core numbers and bridges.</p>
@@ -1406,10 +1404,10 @@ export default function NumeroScope() {
                       <h3 className="text-xs font-bold tracking-wider uppercase text-[#52715f]">{item.name}</h3>
                       <span className="text-xs font-mono text-slate-400">#{item.id}</span>
                     </div>
-                    <p className="mb-3 text-xs font-semibold text-[#426c58]">Method: {CORE_CALCULATION_METHODS[item.id]}</p>
+                    <p data-pdf-exclude className="mb-3 text-xs font-semibold text-[#426c58]">Method: {CORE_CALCULATION_METHODS[item.id]}</p>
                     <p className="mb-4 text-sm font-medium leading-relaxed text-slate-600">{item.desc}</p>
                     {item.calculation && (
-                      <div className="rounded-lg bg-slate-50 p-3 text-sm leading-6 text-slate-700 break-words">
+                      <div data-pdf-exclude className="rounded-lg bg-slate-50 p-3 text-sm leading-6 text-slate-700 break-words">
                         <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[#52715f]">Calculation</p>
                         <p>{item.calculation}</p>
                       </div>
@@ -1428,7 +1426,7 @@ export default function NumeroScope() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#52715f]">02 · Timing</p>
                 <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#25352e]">Annual cycles & current phase</h2>
-                <p className="mt-1 text-sm text-slate-500">Essence transits use Pythagorean values and birth-name segments; the energy code uses Pythagorean values and the most-used name. Age and year calculations use digits.</p>
+                <p data-pdf-exclude className="mt-1 text-sm text-slate-500">Essence transits use Pythagorean values and birth-name segments; the energy code uses Pythagorean values and the most-used name. Age and year calculations use digits.</p>
               </div>
               <div className="grid gap-4 md:grid-cols-3">
                 <article className="rounded-xl border border-slate-200 bg-white p-5">
@@ -1438,14 +1436,14 @@ export default function NumeroScope() {
                 </article>
                 <article className="rounded-xl border border-slate-200 bg-white p-5">
                   <p className="text-xs font-bold uppercase tracking-wider text-[#52715f]">Highlight year</p>
-                  <p className="mt-1 text-xs text-slate-500">Method: current and next age · no letter chart</p>
+                  <p data-pdf-exclude className="mt-1 text-xs text-slate-500">Method: current and next age · no letter chart</p>
                   <p className="mt-2 text-3xl font-light">{displayedReport.highlightYear}</p>
                   <p className="mt-1 text-sm text-slate-500">For ages {displayedReport.currentAge} to {displayedReport.currentAge + 1}</p>
-                  <p className="mt-2 text-sm text-slate-700">{displayedReport.currentAge} + {displayedReport.currentAge + 1} = {showReduction(displayedReport.currentAge * 2 + 1)}</p>
+                  <p data-pdf-exclude className="mt-2 text-sm text-slate-700">{displayedReport.currentAge} + {displayedReport.currentAge + 1} = {showReduction(displayedReport.currentAge * 2 + 1)}</p>
                 </article>
                 <article className="rounded-xl border border-slate-200 bg-white p-5">
                   <p className="text-xs font-bold uppercase tracking-wider text-[#52715f]">Current energy code</p>
-                  <p className="mt-1 text-xs text-slate-500">Method: Pythagorean letter values</p>
+                  <p data-pdf-exclude className="mt-1 text-xs text-slate-500">Method: Pythagorean letter values</p>
                   <p className="mt-2 text-3xl font-light">
                     {displayedReport.energyCode || '—'}
                     <span className="ml-2 text-xl text-slate-500">
@@ -1455,7 +1453,7 @@ export default function NumeroScope() {
                     </span>
                   </p>
                   <p className="mt-1 text-sm text-slate-500">Age {displayedReport.currentAge}; based on the most-used name</p>
-                  <p className="mt-2 text-sm text-slate-700">{[...displayedReport.energyCode].map(letter => `${letter}(${getCharValue(letter, PYTH_MAP)})`).join(' + ') || 'No active letters'} = {showReduction(displayedReport.energyCodeTotal)}</p>
+                  <p data-pdf-exclude className="mt-2 text-sm text-slate-700">{[...displayedReport.energyCode].map(letter => `${letter}(${getCharValue(letter, PYTH_MAP)})`).join(' + ') || 'No active letters'} = {showReduction(displayedReport.energyCodeTotal)}</p>
                   <details className="mt-2 text-sm text-slate-600">
                     <summary className="cursor-pointer font-medium text-[#426c58]">Show active-letter cycles</summary>
                     {Object.entries(getNameParts(inputs.currentName)).filter(([, name]) => name).map(([label, name]) => {
@@ -1471,7 +1469,7 @@ export default function NumeroScope() {
 
               <div className="rounded-xl border border-slate-200 bg-white p-5">
                 <h3 className="font-semibold text-slate-800">Essence number timeline (birth to age 100)</h3>
-                <p className="mt-3 text-sm text-slate-500">
+                <p data-pdf-exclude className="mt-3 text-sm text-slate-500">
                   Each letter remains active for its Pythagorean value in years. The hidden essence is the sum of active first, middle, and last-name letters; 11 and 22 remain master numbers.
                 </p>
                 <div className="mt-4 max-h-[28rem] overflow-auto rounded-lg border border-slate-200">
@@ -1495,8 +1493,8 @@ export default function NumeroScope() {
                           <td className="px-3 py-2">{row.physical ? `${row.physical.value} (${row.physical.letter})` : '—'}</td>
                           <td className="px-3 py-2">{row.mental ? `${row.mental.value} (${row.mental.letter})` : '—'}</td>
                           <td className="px-3 py-2">{row.spiritual ? `${row.spiritual.value} (${row.spiritual.letter})` : '—'}</td>
-                          <td className="px-3 py-2">{[row.physical, row.mental, row.spiritual].filter((letter): letter is TransitLetter => letter !== null).map(letter => letter.value).join(' + ') || '0'} = {row.hiddenEssence}</td>
-                          <td className="px-3 py-2">{row.hiddenEssence === 11 || row.hiddenEssence === 22 ? `${row.hiddenEssence} (master number)` : showReduction(row.hiddenEssence)}</td>
+                          <td data-pdf-value={row.hiddenEssence} className="px-3 py-2">{[row.physical, row.mental, row.spiritual].filter((letter): letter is TransitLetter => letter !== null).map(letter => letter.value).join(' + ') || '0'} = {row.hiddenEssence}</td>
+                          <td data-pdf-value={formatNumber(row.essence)} className="px-3 py-2">{row.hiddenEssence === 11 || row.hiddenEssence === 22 ? `${row.hiddenEssence} (master number)` : showReduction(row.hiddenEssence)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1510,8 +1508,8 @@ export default function NumeroScope() {
               <div className="grid gap-5">
                 <div className="rounded-xl border border-slate-200 bg-white p-5">
                   <h3 className="font-semibold text-slate-800">Milestone years & overtones</h3>
-                  <p className="mt-1 text-xs text-slate-500">Method: year digits and birth-name letter count · no letter chart</p>
-                  <p className="mt-3 text-sm text-slate-500">The birth year advances by its reduced digit sum once for every letter in the birth name.</p>
+                  <p data-pdf-exclude className="mt-1 text-xs text-slate-500">Method: year digits and birth-name letter count · no letter chart</p>
+                  <p data-pdf-exclude className="mt-3 text-sm text-slate-500">The birth year advances by its reduced digit sum once for every letter in the birth name.</p>
                   <div className="mt-4 max-h-80 overflow-auto">
                     <table className="w-full text-left text-sm">
                       <thead className="sticky top-0 bg-slate-100 text-xs uppercase text-slate-600">
@@ -1521,7 +1519,7 @@ export default function NumeroScope() {
                         {displayedReport.milestones.map(row => (
                           <tr key={row.step} className="border-t border-slate-100">
                             <td className="px-2 py-2">{row.step}</td><td className="px-2 py-2">{row.letter}</td>
-                            <td className="px-2 py-2">{row.startYear}</td><td className="px-2 py-2">{showReduction(row.startYear)}</td><td className="px-2 py-2">{row.startYear} + {row.overtone} = {row.milestoneYear}</td>
+                            <td className="px-2 py-2">{row.startYear}</td><td data-pdf-value={row.overtone} className="px-2 py-2">{showReduction(row.startYear)}</td><td data-pdf-value={row.milestoneYear} className="px-2 py-2">{row.startYear} + {row.overtone} = {row.milestoneYear}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -1531,8 +1529,8 @@ export default function NumeroScope() {
 
                 <div className="rounded-xl border border-slate-200 bg-white p-5">
                   <h3 className="font-semibold text-slate-800">Red-letter ages</h3>
-                  <p className="mt-1 text-xs text-slate-500">Method: Pythagorean letter values</p>
-                  <p className="mt-3 text-sm text-slate-500">Add each letter value to the previous age, then start the next row with the first letter again. Each name part is calculated separately through age 100.</p>
+                  <p data-pdf-exclude className="mt-1 text-xs text-slate-500">Method: Pythagorean letter values</p>
+                  <p data-pdf-exclude className="mt-3 text-sm text-slate-500">Add each letter value to the previous age, then start the next row with the first letter again. Each name part is calculated separately through age 100.</p>
                   <p className="mt-2 text-sm text-slate-500">Ages highlighted in red appear in more than one name part. Scroll across to see all name columns.</p>
                   <RedLetterChart birthName={inputs.birthName} segments={displayedReport.redLetterAges} overlappingAges={displayedReport.overlappingAges} />
                   <div className="mt-4 space-y-3">
@@ -1579,7 +1577,7 @@ export default function NumeroScope() {
               </div>
               <article className="rounded-xl border border-slate-200 bg-white p-5">
                 <h3 className="text-lg font-semibold">Expression style</h3>
-                <p className="mt-1 text-sm text-slate-500">Method: expression style letter groups · no numerical letter values</p>
+                <p data-pdf-exclude className="mt-1 text-sm text-slate-500">Method: expression style letter groups · no numerical letter values</p>
                 <h4 className="mt-4 text-sm font-semibold text-slate-700">Expression style letter table</h4>
                 <table className="mt-2 w-full text-left text-sm">
                   <thead className="bg-slate-100 text-xs uppercase text-slate-600"><tr><th scope="col" className="px-3 py-2">Component</th><th scope="col" className="px-3 py-2">Letters</th></tr></thead>
@@ -1592,7 +1590,7 @@ export default function NumeroScope() {
                     ))}
                   </tbody>
                 </table>
-                <p className="mt-1 text-sm text-slate-500">Strength is classified against the largest component: Strong at 60% or more, Weak below 25%, otherwise Average.</p>
+                <p data-pdf-exclude className="mt-1 text-sm text-slate-500">Strength is classified against the largest component: Strong at 60% or more, Weak below 25%, otherwise Average.</p>
                 <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   {displayedReport.expressionComponents.map(component => (
                     <div key={component.name} className="rounded-lg bg-slate-50 p-4">
@@ -1600,7 +1598,7 @@ export default function NumeroScope() {
                       <p className="mt-1 text-2xl font-light">{component.count}</p>
                       <p className="text-sm text-[#426c58]">{component.strength}</p>
                       <p className="mt-2 text-xs leading-5 text-slate-600">Letters: {[...cleanString(inputs.birthName)].filter(letter => EXPRESSION_STYLES[letter] === component.name).join(', ') || 'none'}</p>
-                      <p className="text-xs leading-5 text-slate-600">Largest count: {Math.max(...displayedReport.expressionComponents.map(item => item.count))}; 60% = {Math.max(...displayedReport.expressionComponents.map(item => item.count)) * 0.6}, 25% = {Math.max(...displayedReport.expressionComponents.map(item => item.count)) * 0.25}.</p>
+                      <p data-pdf-exclude className="text-xs leading-5 text-slate-600">Largest count: {Math.max(...displayedReport.expressionComponents.map(item => item.count))}; 60% = {Math.max(...displayedReport.expressionComponents.map(item => item.count)) * 0.6}, 25% = {Math.max(...displayedReport.expressionComponents.map(item => item.count)) * 0.25}.</p>
                     </div>
                   ))}
                 </div>
@@ -1608,8 +1606,8 @@ export default function NumeroScope() {
 
               <article className="rounded-xl border border-slate-200 bg-white p-5">
                 <h3 className="text-lg font-semibold">Energy Realms</h3>
-                <p className="mt-1 text-sm text-slate-500">Method: energy realm letter groups + Pythagorean letter values</p>
-                <p className="mt-1 text-sm text-slate-500">Each birth-name letter is grouped by realm and attribute; totals show the Pythagorean sum and its reduced value.</p>
+                <p data-pdf-exclude className="mt-1 text-sm text-slate-500">Method: energy realm letter groups + Pythagorean letter values</p>
+                <p data-pdf-exclude className="mt-1 text-sm text-slate-500">Each birth-name letter is grouped by realm and attribute; totals show the Pythagorean sum and its reduced value.</p>
                 <h4 className="mt-4 text-sm font-semibold text-slate-700">Energy realms letter table</h4>
                 <div className="mt-2 overflow-x-auto">
                   <table className="w-full min-w-[480px] text-left text-sm">
@@ -1628,7 +1626,7 @@ export default function NumeroScope() {
                     </tbody>
                   </table>
                 </div>
-                <h4 className="mt-5 text-sm font-semibold text-slate-700">Your energy realms calculation</h4>
+                <h4 data-pdf-value="Your energy realms" className="mt-5 text-sm font-semibold text-slate-700">Your energy realms calculation</h4>
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full min-w-[680px] text-left text-sm">
                     <thead className="bg-slate-100 text-xs uppercase text-slate-600">
@@ -1643,12 +1641,12 @@ export default function NumeroScope() {
                             const total = letters.reduce((sum, letter) => sum + letter.value, 0);
                             return (
                               <td key={attribute} className="px-3 py-3">
-                                <span className="block text-slate-700">{letters.map(letter => `${letter.letter}(${letter.value})`).join(' + ') || '—'}</span>
-                                <span className="text-xs text-slate-500">{showReduction(total)}</span>
+                                <span data-pdf-value={letters.map(letter => letter.letter).join(', ') || '—'} className="block text-slate-700">{letters.map(letter => `${letter.letter}(${letter.value})`).join(' + ') || '—'}</span>
+                                <span data-pdf-value={reduceToSingleDigit(total)} className="text-xs text-slate-500">{showReduction(total)}</span>
                               </td>
                             );
                           })}
-                          <td className="px-3 py-3 font-medium">{displayedReport.energyRealms.letters.filter(letter => letter.realm === realm.name).map(letter => letter.value).join(' + ') || '0'} = {showReduction(realm.total)}</td>
+                          <td data-pdf-value={realm.reduced} className="px-3 py-3 font-medium">{displayedReport.energyRealms.letters.filter(letter => letter.realm === realm.name).map(letter => letter.value).join(' + ') || '0'} = {showReduction(realm.total)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -1656,14 +1654,14 @@ export default function NumeroScope() {
                 </div>
                 <div className="mt-4 flex flex-wrap gap-3">
                   {displayedReport.energyRealms.attributes.map(attribute => (
-                    <span key={attribute.name} className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                    <span key={attribute.name} data-pdf-value={`${attribute.name}: ${attribute.reduced}`} className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
                       {attribute.name}: {displayedReport.energyRealms.letters.filter(letter => letter.attribute === attribute.name).map(letter => `${letter.letter}(${letter.value})`).join(' + ') || '0'} = {showReduction(attribute.total)}
                     </span>
                   ))}
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {displayedReport.energyRealms.letters.map((letter, index) => (
-                    <span key={`${letter.letter}-${index}`} title={`${letter.realm} / ${letter.attribute}`} className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600">
+                    <span key={`${letter.letter}-${index}`} data-pdf-value={letter.letter} title={`${letter.realm} / ${letter.attribute}`} className="rounded-md border border-slate-200 px-2 py-1 text-xs text-slate-600">
                       {letter.letter} ({letter.value})
                     </span>
                   ))}
@@ -1675,7 +1673,7 @@ export default function NumeroScope() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#52715f]">04 · Birth-date chart</p>
                 <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#25352e]">Pythagorean square</h2>
-                <p className="mt-1 text-sm text-slate-500">Method: psychomatrix working numbers and birth-date digit counts · no letter chart</p>
+                <p data-pdf-exclude className="mt-1 text-sm text-slate-500">Method: psychomatrix working numbers and birth-date digit counts · no letter chart</p>
                 <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
                   <h3 className="text-sm font-semibold text-slate-700">Square reference table</h3>
                   <p className="mt-1 text-sm text-slate-500">Each digit is counted in its matching cell.</p>
@@ -1689,8 +1687,8 @@ export default function NumeroScope() {
                     </tbody>
                   </table>
                 </div>
-                <p className="mt-1 text-sm text-slate-500">Working numbers: {displayedReport.psychomatrix.workingNumbers.join(', ')}. Final digit string: {displayedReport.psychomatrix.digitString}</p>
-                <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700">
+                <p data-pdf-exclude className="mt-1 text-sm text-slate-500">Working numbers: {displayedReport.psychomatrix.workingNumbers.join(', ')}. Final digit string: {displayedReport.psychomatrix.digitString}</p>
+                <div data-pdf-exclude className="mt-3 rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700">
                   <p>First working number: {[...`${Number(inputs.day)}${Number(inputs.month)}${Number(inputs.year)}`].join(' + ')} = {displayedReport.psychomatrix.workingNumbers[0]}</p>
                   <p>Second working number: {showReduction(displayedReport.psychomatrix.workingNumbers[0])}</p>
                   <p>Third working number: {displayedReport.psychomatrix.workingNumbers[0]} − (2 × {String(Number(inputs.day))[0]}) = {displayedReport.psychomatrix.workingNumbers[2]}</p>
@@ -1721,7 +1719,7 @@ export default function NumeroScope() {
                         <span className="rounded-md bg-[#eef4ec] px-2 py-1 font-mono text-[#315d4c]">{line.count}</span>
                       </div>
                       <p className="mt-2 text-sm text-slate-500">{line.description}</p>
-                      <p className="mt-1 text-xs text-slate-600">{(line.description.match(/\d/g) ?? []).map(digit => `${digit}s: ${displayedReport.psychomatrix.counts[Number(digit)]}`).join(' + ')} = {line.count}</p>
+                      <p data-pdf-exclude className="mt-1 text-xs text-slate-600">{(line.description.match(/\d/g) ?? []).map(digit => `${digit}s: ${displayedReport.psychomatrix.counts[Number(digit)]}`).join(' + ')} = {line.count}</p>
                     </article>
                   ))}
                 </div>
@@ -1732,7 +1730,7 @@ export default function NumeroScope() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#52715f]">05 · Connections</p>
                 <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#25352e]">Bridge numbers</h2>
-                <p className="mt-1 text-sm text-slate-500">Each bridge is the absolute difference between its two core numbers. Name-based bridge values use the birth name. Pythagorean and Chaldean bridges use their respective letter charts; the Soul Mission / Soul Gift bridge uses the birth date only.</p>
+                <p data-pdf-exclude className="mt-1 text-sm text-slate-500">Each bridge is the absolute difference between its two core numbers. Name-based bridge values use the birth name. Pythagorean and Chaldean bridges use their respective letter charts; the Soul Mission / Soul Gift bridge uses the birth date only.</p>
               </div>
               <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
                 <table className="w-full min-w-[700px] text-left text-sm">
@@ -1743,13 +1741,13 @@ export default function NumeroScope() {
                     {displayedReport.bridges.map(bridge => (
                       <tr key={bridge.name} className="border-t border-slate-100">
                         <th className="px-4 py-3 text-left">
-                          <p className="font-semibold text-slate-700">{bridge.name}</p>
+                          <p data-pdf-value={bridge.name.replace(/ \((Pythagorean|Chaldean)\)/g, '')} className="font-semibold text-slate-700">{bridge.name}</p>
                           <p className="mt-1 font-normal text-slate-500">{bridge.description}</p>
                         </th>
-                        <td className="px-4 py-3">{bridge.leftLabel}: {formatNumber(bridge.leftValue)}{bridge.leftCalculation && <p className="mt-1 text-xs leading-5 text-slate-500">{bridge.leftCalculation}</p>}</td>
-                        <td className="px-4 py-3">{bridge.rightLabel}: {formatNumber(bridge.rightValue)}{bridge.rightCalculation && <p className="mt-1 text-xs leading-5 text-slate-500">{bridge.rightCalculation}</p>}</td>
+                        <td data-pdf-value={`${bridge.leftLabel.replace(/ \((Pythagorean|Chaldean) Expression\)/g, '')}: ${formatNumber(bridge.leftValue)}`} className="px-4 py-3">{bridge.leftLabel}: {formatNumber(bridge.leftValue)}{bridge.leftCalculation && <p className="mt-1 text-xs leading-5 text-slate-500">{bridge.leftCalculation}</p>}</td>
+                        <td data-pdf-value={`${bridge.rightLabel.replace(/ \((Pythagorean|Chaldean) Expression\)/g, '')}: ${formatNumber(bridge.rightValue)}`} className="px-4 py-3">{bridge.rightLabel}: {formatNumber(bridge.rightValue)}{bridge.rightCalculation && <p className="mt-1 text-xs leading-5 text-slate-500">{bridge.rightCalculation}</p>}</td>
                         <td className="px-4 py-3">
-                          <p className="font-mono font-semibold text-[#315d4c]">|{bridge.leftValue} − {bridge.rightValue}| = {bridge.value}</p>
+                          <p data-pdf-value={bridge.value} className="font-mono font-semibold text-[#315d4c]">|{bridge.leftValue} − {bridge.rightValue}| = {bridge.value}</p>
                           <p className="mt-1 text-xs text-slate-500">{BRIDGE_MEANINGS[bridge.value] ?? 'The reference does not provide an interpretation for this bridge number.'}</p>
                         </td>
                       </tr>
@@ -1762,14 +1760,14 @@ export default function NumeroScope() {
             <section id="home-number" className="scroll-mt-32 mt-14 rounded-2xl border border-[#e2e7df] bg-white p-5 sm:p-6">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#52715f]">06 · Your space</p>
               <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#25352e]">Home number</h2>
-              <p className="mt-1 text-sm text-slate-500">Method: address digits + Pythagorean letter values</p>
+              <p data-pdf-exclude className="mt-1 text-sm text-slate-500">Method: address digits + Pythagorean letter values</p>
               {displayedReport.houseNumber ? (
                 <div className="mt-3 flex flex-wrap items-end gap-6">
                   <div>
                     <p className="text-sm text-slate-500">House / unit entered</p>
                     <p className="text-lg font-medium">{displayedReport.houseNumber.input}</p>
                   </div>
-                  <div>
+                  <div data-pdf-exclude>
                     <p className="text-sm text-slate-500">Sum of digits and Pythagorean letter values</p>
                     <p className="text-lg font-medium">{displayedReport.houseNumber.total}</p>
                   </div>
@@ -1782,7 +1780,7 @@ export default function NumeroScope() {
                 <p className="mt-2 text-sm text-slate-500">Enter a house or apartment number above to calculate its number. Do not include the street name.</p>
               )}
               {displayedReport.houseNumber && (
-                <p className="mt-4 text-sm leading-6 text-slate-700">Calculation: {(displayedReport.houseNumber.input.toUpperCase().match(/[A-Z0-9]/g) ?? []).map(char => /\d/.test(char) ? char : `${char}(${getCharValue(char, PYTH_MAP)})`).join(' + ')} = {showReduction(displayedReport.houseNumber.total)}</p>
+                <p data-pdf-exclude className="mt-4 text-sm leading-6 text-slate-700">Calculation: {(displayedReport.houseNumber.input.toUpperCase().match(/[A-Z0-9]/g) ?? []).map(char => /\d/.test(char) ? char : `${char}(${getCharValue(char, PYTH_MAP)})`).join(' + ')} = {showReduction(displayedReport.houseNumber.total)}</p>
               )}
             </section>
 
