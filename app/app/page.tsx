@@ -380,37 +380,43 @@ function RedLetterChart({
   const repeated = new Set(overlappingAges);
 
   return (
-    <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200">
-      <table className="w-full border-collapse text-center text-sm">
-        <caption className="sr-only">Cumulative red-letter ages by birth-name letter; repeated ages are highlighted</caption>
-        <thead>
-          <tr className="bg-[#eaf0e8] text-slate-700">
-            {charts.map((chart, chartIndex) => <th key={chart.name} scope="colgroup" colSpan={chart.letters.length} className={`border border-slate-200 px-3 py-2 ${chartIndex > 0 ? 'border-l-[16px] border-l-white' : ''}`}>{chart.name}</th>)}
-          </tr>
-          <tr className="bg-[#f3d9ce] text-slate-800">
-            {charts.flatMap((chart, chartIndex) => [...chart.letters].map((letter, index) => (
-              <th key={`${chart.name}-${index}`} scope="col" className={`min-w-12 border border-slate-200 px-2 py-2 ${chartIndex > 0 && index === 0 ? 'border-l-[16px] border-l-white' : ''}`}>
-                {letter}<span className="block text-xs font-normal">{getCharValue(letter, PYTH_MAP)}</span>
-              </th>
-            )))}
-          </tr>
-        </thead>
-        <tbody>
-          {Array.from({ length: rows }, (_, row) => (
-            <tr key={row}>
-              {charts.flatMap((chart, chartIndex) => [...chart.letters].map((letter, index) => {
-                const age = chart.ages[row * chart.letters.length + index];
-                const isRepeated = age !== undefined && repeated.has(age);
-                return (
-                  <td key={`${chart.name}-${index}`} aria-label={age === undefined ? undefined : `${chart.name}, ${letter}, age ${age}${isRepeated ? ', repeated across name parts' : ''}`} className={`border border-slate-200 px-2 py-2 ${chartIndex > 0 && index === 0 ? 'border-l-[16px] border-l-white' : ''} ${isRepeated ? 'bg-rose-50 font-semibold text-rose-800' : 'text-slate-700'}`}>
-                    {age ?? ''}
-                  </td>
-                );
-              }))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="mt-4 overflow-x-auto">
+      <div className="flex w-max items-start gap-4">
+        {charts.map(chart => (
+          <div key={chart.name} className="overflow-hidden rounded-sm border border-slate-400">
+            <table className="border-collapse text-center text-sm">
+              <caption className="sr-only">{chart.name} cumulative red-letter ages; repeated ages are highlighted</caption>
+              <thead>
+                <tr className="bg-[#eaf0e8] text-slate-700">
+                  <th scope="colgroup" colSpan={chart.letters.length} className="border border-slate-200 px-3 py-2">{chart.name}</th>
+                </tr>
+                <tr className="bg-[#f3d9ce] text-slate-800">
+                  {[...chart.letters].map((letter, index) => (
+                    <th key={index} scope="col" className="min-w-12 border border-slate-200 px-2 py-2">
+                      {letter}<span className="block text-xs font-normal">{getCharValue(letter, PYTH_MAP)}</span>
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {Array.from({ length: rows }, (_, row) => (
+                  <tr key={row}>
+                    {[...chart.letters].map((letter, index) => {
+                      const age = chart.ages[row * chart.letters.length + index];
+                      const isRepeated = age !== undefined && repeated.has(age);
+                      return (
+                        <td key={index} aria-label={age === undefined ? undefined : `${chart.name}, ${letter}, age ${age}${isRepeated ? ', repeated across name parts' : ''}`} className={`border border-slate-200 px-2 py-2 ${isRepeated ? 'bg-rose-50 font-semibold text-rose-800' : 'text-slate-700'}`}>
+                          {age ?? '\u00a0'}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
