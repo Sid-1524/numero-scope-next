@@ -35,8 +35,8 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f5f6f2] px-4 py-10 font-sans text-[#202c29] selection:bg-[#dce9df] selection:text-[#203a31]">
-      <section className="w-full max-w-md rounded-3xl border border-[#e2e7df] bg-white p-7 shadow-[0_24px_80px_rgba(32,44,41,0.10)] sm:p-10" aria-labelledby="login-heading">
+    <main className="flex min-h-screen min-h-svh items-center justify-center bg-[#f5f6f2] px-4 py-6 font-sans text-[#202c29] selection:bg-[#dce9df] selection:text-[#203a31] sm:py-10">
+      <section className="w-full max-w-md rounded-3xl border border-[#e2e7df] bg-white p-5 shadow-[0_24px_80px_rgba(32,44,41,0.10)] sm:p-10" aria-labelledby="login-heading">
         <form onSubmit={handleSubmit} className="space-y-7">
           <div>
             <div className="mb-5 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f0f3ed] text-[#426c58]">

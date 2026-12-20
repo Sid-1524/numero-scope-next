@@ -180,6 +180,15 @@ const ENERGY_REALMS: Record<string, { realm: string; attribute: string }> = {
 
 const VOWELS: string[] = ['A', 'E', 'I', 'O', 'U'];
 const EXPRESSION_COMPONENT_NAMES = ['Physical', 'Mental', 'Emotional', 'Intuitive'];
+const REPORT_SECTIONS = [
+  ['calculation-tables', 'Calculation tables'],
+  ['core-numbers', 'Core numbers'],
+  ['annual-cycles', 'Annual cycles'],
+  ['name-patterns', 'Name patterns'],
+  ['psychomatrix', 'Psychomatrix'],
+  ['bridge-numbers', 'Bridge numbers'],
+  ['home-number', 'Home number'],
+] as const;
 const CORE_CALCULATION_METHODS: Record<number, string> = {
   1: 'Birth date · no letter chart',
   2: 'Pythagorean letter values',
@@ -380,7 +389,7 @@ function RedLetterChart({
   const repeated = new Set(overlappingAges);
 
   return (
-    <div className="mt-4 overflow-x-auto">
+    <div className="mt-4 max-w-full overflow-x-auto overscroll-x-contain" role="region" aria-label="Red-letter age charts, scroll horizontally" tabIndex={0}>
       <div className="flex w-max items-start gap-4">
         {charts.map(chart => (
           <div key={chart.name} className="overflow-hidden rounded-sm border border-slate-400">
@@ -1273,13 +1282,13 @@ export default function NumeroScope() {
       
       {/* Header */}
       <header className="sticky top-0 z-50 border-b border-[#e4e9e2] bg-[#fbfcf9]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-screen-2xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-          <a href="/app" className="flex min-w-0 items-center gap-3 rounded-lg text-[#315d4c]">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e9efe7]">
+        <div className="mx-auto flex max-w-screen-2xl items-center justify-between gap-1 px-3 py-2 sm:gap-3 sm:px-6 sm:py-3 lg:px-8">
+          <a href="/app" className="flex min-w-0 items-center gap-1.5 rounded-lg text-[#315d4c] sm:gap-3">
+            <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#e9efe7] min-[360px]:flex sm:h-10 sm:w-10">
               <Compass size={21} strokeWidth={1.8} />
             </span>
             <span className="min-w-0">
-              <span className="block truncate text-base font-semibold leading-5 tracking-tight">NumeroScope</span>
+              <span className="block truncate text-sm font-semibold leading-5 tracking-tight sm:text-base">NumeroScope</span>
               <span className="hidden text-xs text-slate-500 sm:block">Personal number profile</span>
             </span>
           </a>
@@ -1292,7 +1301,8 @@ export default function NumeroScope() {
               }}
               aria-expanded={historyOpen}
               aria-controls="report-history"
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-[#eef2eb] hover:text-[#315d4c]"
+              aria-label={`Saved reports, ${history.length}`}
+              className="inline-flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-medium text-slate-700 transition-colors hover:bg-[#eef2eb] hover:text-[#315d4c] sm:gap-2 sm:px-3"
             >
               <History size={17} />
               <span className="hidden sm:inline">History</span>
@@ -1305,7 +1315,8 @@ export default function NumeroScope() {
                 setReportResult(null);
                 setShowReport(false);
               }}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-600 transition-colors hover:bg-[#eef2eb] hover:text-[#315d4c]"
+              aria-label="New profile"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-2 text-sm font-medium text-slate-600 transition-colors hover:bg-[#eef2eb] hover:text-[#315d4c] sm:px-3"
             >
               <RotateCcw size={16} />
               <span className="hidden sm:inline">New profile</span>
@@ -1313,7 +1324,8 @@ export default function NumeroScope() {
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl px-3 text-sm font-medium text-slate-600 transition-colors hover:bg-red-50 hover:text-red-700"
+              aria-label="Sign out"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-xl px-2 text-sm font-medium text-slate-600 transition-colors hover:bg-red-50 hover:text-red-700 sm:px-3"
             >
               <LogOut size={16} />
               <span className="hidden sm:inline">Sign out</span>
@@ -1322,7 +1334,7 @@ export default function NumeroScope() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-screen-2xl px-4 py-6 sm:px-6 sm:py-9 lg:px-8">
+      <main className="mx-auto min-w-0 max-w-screen-2xl px-3 py-4 sm:px-6 sm:py-9 lg:px-8">
         {historyOpen && (
           <section id="report-history" className="mb-6 rounded-2xl border border-[#e2e7df] bg-white p-5 shadow-sm sm:p-6" aria-label="Saved report history">
             <div className="flex items-center justify-between gap-4">
@@ -1333,7 +1345,7 @@ export default function NumeroScope() {
               <button
                 type="button"
                 onClick={() => setHistoryOpen(false)}
-                className="rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"
+                className="min-h-11 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50"
               >
                 Close
               </button>
@@ -1363,7 +1375,7 @@ export default function NumeroScope() {
                       title="Delete saved report"
                       disabled={deletingHistoryId === entry.id}
                       onClick={() => void deleteHistoryEntry(entry)}
-                      className="flex items-center justify-center border-l border-slate-200 px-3 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="flex min-w-11 items-center justify-center border-l border-slate-200 px-3 text-slate-500 transition-colors hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -1383,7 +1395,7 @@ export default function NumeroScope() {
               event.preventDefault();
               void submitReport();
             }}
-            className="w-full rounded-2xl border border-[#e2e7df] bg-white p-5 shadow-[0_12px_38px_rgba(32,44,41,0.06)] sm:rounded-3xl sm:p-8"
+            className="w-full min-w-0 rounded-2xl border border-[#e2e7df] bg-white p-4 shadow-[0_12px_38px_rgba(32,44,41,0.06)] sm:rounded-3xl sm:p-8"
           >
             <div className="mb-7">
               <div className="mb-2 flex items-center justify-between gap-3">
@@ -1398,7 +1410,7 @@ export default function NumeroScope() {
                 <legend className="flex items-center gap-2 text-sm font-semibold text-[#34463c]">
                   <Calendar size={16} className="text-[#527c65]" /> Date of birth
                 </legend>
-                <div role="group" aria-label="Date of birth" className="grid grid-cols-[0.8fr_1.5fr_1fr] gap-2">
+                <div role="group" aria-label="Date of birth" className="grid grid-cols-[minmax(0,0.75fr)_minmax(0,1.7fr)_minmax(0,1.05fr)] gap-2">
                   <input aria-label="Birth day" type="number" name="day" placeholder="DD" min={1} max={31} value={inputs.day} onChange={handleInputChange} required className="min-w-0 [appearance:textfield] rounded-xl border border-slate-300 bg-white px-2 py-3 text-center transition-colors placeholder:text-slate-400 focus:border-[#527c65] focus:ring-2 focus:ring-[#527c65]/20 [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"/>
                   <select aria-label="Birth month" name="month" value={inputs.month} onChange={handleInputChange} required className="min-w-0 rounded-xl border border-slate-300 bg-white px-2 py-3 transition-colors focus:border-[#527c65] focus:ring-2 focus:ring-[#527c65]/20">
                     <option value="" disabled>Month</option>
@@ -1447,12 +1459,13 @@ export default function NumeroScope() {
                 {showReport ? 'Save new report' : 'Generate my report'}
                 <ArrowRight size={17} />
               </button>
+              {showReport && displayedReport && <a href="#report-start" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#cbd9cb] px-4 py-2 text-sm font-semibold text-[#315d4c] sm:hidden">View report</a>}
             </div>
           </form>
         </section>
 
         {showReport && displayedReport && (
-          <div className="animate-in fade-in slide-in-from-bottom-10 duration-700">
+          <div id="report-start" className="min-w-0 scroll-mt-24 animate-in fade-in slide-in-from-bottom-10 duration-700">
             <div className="mb-4 flex flex-wrap items-center justify-end gap-3">
               {downloadError && <p role="alert" className="text-sm text-red-700">{downloadError}</p>}
               <button
@@ -1469,23 +1482,26 @@ export default function NumeroScope() {
                     setDownloadingPdf(false);
                   }
                 }}
-                className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#315d4c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#274c3d] disabled:cursor-wait disabled:opacity-60"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#315d4c] px-4 py-2 text-sm font-semibold text-white hover:bg-[#274c3d] disabled:cursor-wait disabled:opacity-60 sm:w-auto"
               >
                 <Download size={16} />
                 {downloadingPdf ? 'Preparing PDF...' : 'Download PDF'}
               </button>
             </div>
-            <nav aria-label="Report sections" className="sticky top-[65px] z-30 -mx-4 mb-8 overflow-x-auto border-y border-[#e4e9e2] bg-[#f5f6f2]/95 px-4 py-3 backdrop-blur-md sm:top-[69px] sm:mx-0 sm:rounded-xl sm:border sm:px-3">
-              <ul className="flex min-w-max items-center gap-2">
-                {[
-                  ['calculation-tables', 'Calculation tables'],
-                  ['core-numbers', 'Core numbers'],
-                  ['annual-cycles', 'Annual cycles'],
-                  ['name-patterns', 'Name patterns'],
-                  ['psychomatrix', 'Psychomatrix'],
-                  ['bridge-numbers', 'Bridge numbers'],
-                  ['home-number', 'Home number'],
-                ].map(([id, label]) => (
+            <nav aria-label="Report sections" className="sticky top-[60px] z-30 -mx-3 mb-6 border-y border-[#e4e9e2] bg-[#f5f6f2]/95 px-3 py-2 backdrop-blur-md sm:top-[69px] sm:mx-0 sm:mb-8 sm:overflow-x-auto sm:rounded-xl sm:border sm:px-3 sm:py-3">
+              <div className="flex items-center gap-3 sm:hidden">
+                <label htmlFor="mobile-report-section" className="shrink-0 text-xs font-semibold text-[#426c58]">Jump to</label>
+                <select id="mobile-report-section" defaultValue="" onChange={event => {
+                  const target = document.getElementById(event.currentTarget.value);
+                  if (target) target.scrollIntoView({ block: 'start' });
+                  event.currentTarget.value = '';
+                }} className="min-h-11 min-w-0 flex-1 rounded-lg border border-slate-300 bg-white px-3 text-base text-slate-700">
+                  <option value="" disabled>Choose a report section</option>
+                  {REPORT_SECTIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                </select>
+              </div>
+              <ul className="hidden min-w-max items-center gap-2 sm:flex">
+                {REPORT_SECTIONS.map(([id, label]) => (
                   <li key={id}>
                     <a href={`#${id}`} className="inline-flex min-h-9 items-center rounded-lg px-3 text-sm font-medium text-slate-600 transition-colors hover:bg-white hover:text-[#315d4c]">
                       {label}
@@ -1532,9 +1548,9 @@ export default function NumeroScope() {
               </div>
             </section>
 
-            <div id="core-numbers" className="scroll-mt-32 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div id="core-numbers" className="grid min-w-0 scroll-mt-32 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {displayedReport.items.map((item) => (
-                <div key={item.id} className="group relative flex flex-col justify-between rounded-2xl border border-[#e2e7df] bg-white p-5 shadow-[0_6px_20px_rgba(32,44,41,0.04)] transition-shadow hover:shadow-[0_12px_28px_rgba(32,44,41,0.09)]">
+                <div key={item.id} className="group relative flex min-w-0 flex-col justify-between rounded-2xl border border-[#e2e7df] bg-white p-4 shadow-[0_6px_20px_rgba(32,44,41,0.04)] transition-shadow hover:shadow-[0_12px_28px_rgba(32,44,41,0.09)] sm:p-5">
                   <div>
                     <div className="flex items-start justify-between mb-2">
                       <h3 className="text-xs font-bold tracking-wider uppercase text-[#52715f]">{item.name}</h3>
@@ -1543,14 +1559,14 @@ export default function NumeroScope() {
                     <p className="mb-3 text-xs font-semibold text-[#426c58]">Method: {CORE_CALCULATION_METHODS[item.id]}</p>
                     <p className="mb-4 text-sm font-medium leading-relaxed text-slate-600">{item.desc}</p>
                     {item.calculation && (
-                      <div className="rounded-lg bg-slate-50 p-3 text-sm leading-6 text-slate-700 break-words">
+                      <div className="rounded-lg bg-slate-50 p-3 text-sm leading-6 text-slate-700 [overflow-wrap:anywhere]">
                         <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-[#52715f]">Calculation</p>
                         <p>{item.calculation}</p>
                       </div>
                     )}
                   </div>
                   <div className="flex items-center justify-end pt-4 mt-2 border-t border-slate-100">
-                    <div className="min-w-[3rem] rounded-lg border border-[#e7ebe5] bg-[#f6f7f4] px-4 py-1 text-center font-mono text-3xl font-light text-[#315d4c]">
+                    <div className="min-w-[3rem] max-w-full rounded-lg border border-[#e7ebe5] bg-[#f6f7f4] px-4 py-1 text-center font-mono text-3xl font-light text-[#315d4c] [overflow-wrap:anywhere]">
                       {formatNumber(item.val)}
                     </div>
                   </div>
@@ -1591,7 +1607,7 @@ export default function NumeroScope() {
                   <p className="mt-1 text-sm text-slate-500">Age {displayedReport.currentAge}; based on the most-used name</p>
                   <p className="mt-2 text-sm text-slate-700">{[...displayedReport.energyCode].map(letter => `${letter}(${getCharValue(letter, PYTH_MAP)})`).join(' + ') || 'No active letters'} = {showReduction(displayedReport.energyCodeTotal)}</p>
                   <details className="mt-2 text-sm text-slate-600">
-                    <summary className="cursor-pointer font-medium text-[#426c58]">Show active-letter cycles</summary>
+                    <summary className="min-h-11 cursor-pointer py-3 font-medium text-[#426c58]">Show active-letter cycles</summary>
                     {Object.entries(getNameParts(inputs.currentName)).filter(([, name]) => name).map(([label, name]) => {
                       const letters = cleanString(name);
                       const cycle = [...letters].reduce((sum, letter) => sum + getCharValue(letter, PYTH_MAP), 0);
@@ -1603,16 +1619,17 @@ export default function NumeroScope() {
                 </article>
               </div>
 
-              <div className="rounded-xl border border-slate-200 bg-white p-5">
+              <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
                 <h3 className="font-semibold text-slate-800">Essence number timeline (birth to age 100)</h3>
                 <p className="mt-3 text-sm text-slate-500">
                   Each letter remains active for its Pythagorean value in years. The hidden essence is the sum of active first, middle, and last-name letters; 11 and 22 remain master numbers.
                 </p>
-                <div className="mt-4 max-h-[28rem] overflow-auto rounded-lg border border-slate-200">
+                <p className="mt-3 text-xs font-medium text-[#52715f] sm:hidden">Swipe sideways to see the full timeline.</p>
+                <div className="mt-4 max-h-[28rem] max-w-full overflow-auto overscroll-contain rounded-lg border border-slate-200" role="region" aria-label="Essence timeline, scroll to view all years and columns" tabIndex={0}>
                   <table className="w-full min-w-[760px] text-left text-sm">
                     <thead className="sticky top-0 bg-slate-100 text-xs uppercase text-slate-600">
                       <tr>
-                        <th className="px-3 py-2">Year</th>
+                        <th className="sticky left-0 z-20 bg-slate-100 px-3 py-2">Year</th>
                         <th className="px-3 py-2">Age</th>
                         <th className="px-3 py-2">Physical</th>
                         <th className="px-3 py-2">Mental</th>
@@ -1624,7 +1641,7 @@ export default function NumeroScope() {
                     <tbody>
                       {displayedReport.transitYears.map(row => (
                         <tr key={row.age} className={row.age === displayedReport.currentAge ? 'bg-[#eef4ec] font-semibold' : 'border-t border-slate-100'}>
-                          <td className="px-3 py-2">{row.year}</td>
+                          <td className={`sticky left-0 z-10 px-3 py-2 ${row.age === displayedReport.currentAge ? 'bg-[#eef4ec]' : 'bg-white'}`}>{row.year}</td>
                           <td className="px-3 py-2">{row.age}</td>
                           <td className="px-3 py-2">{row.physical ? `${row.physical.value} (${row.physical.letter})` : '—'}</td>
                           <td className="px-3 py-2">{row.mental ? `${row.mental.value} (${row.mental.letter})` : '—'}</td>
@@ -1641,13 +1658,14 @@ export default function NumeroScope() {
                 )}
               </div>
 
-              <div className="grid gap-5">
-                <div className="rounded-xl border border-slate-200 bg-white p-5">
+              <div className="grid min-w-0 gap-5">
+                <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
                   <h3 className="font-semibold text-slate-800">Milestone years & overtones</h3>
                   <p className="mt-1 text-xs text-slate-500">Method: year digits and birth-name letter count · no letter chart</p>
                   <p className="mt-3 text-sm text-slate-500">The birth year advances by its reduced digit sum once for every letter in the birth name.</p>
-                  <div className="mt-4 max-h-80 overflow-auto">
-                    <table className="w-full text-left text-sm">
+                  <p className="mt-3 text-xs font-medium text-[#52715f] sm:hidden">Swipe sideways to see every column.</p>
+                  <div className="mt-4 max-h-80 max-w-full overflow-auto overscroll-contain" role="region" aria-label="Milestone years, scroll to view the full table" tabIndex={0}>
+                    <table className="w-full min-w-[580px] text-left text-sm">
                       <thead className="sticky top-0 bg-slate-100 text-xs uppercase text-slate-600">
                         <tr><th className="px-2 py-2">Step</th><th className="px-2 py-2">Letter</th><th className="px-2 py-2">Starting year</th><th className="px-2 py-2">Overtone</th><th className="px-2 py-2">Milestone year</th></tr>
                       </thead>
@@ -1663,7 +1681,7 @@ export default function NumeroScope() {
                   </div>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-white p-5">
+                <div className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
                   <h3 className="font-semibold text-slate-800">Red-letter ages</h3>
                   <p className="mt-1 text-xs text-slate-500">Method: Pythagorean letter values</p>
                   <p className="mt-3 text-sm text-slate-500">Add each letter value to the previous age, then start the next row with the first letter again. Each name part is calculated separately through age 100.</p>
@@ -1675,7 +1693,7 @@ export default function NumeroScope() {
                         <h3 className="text-sm font-semibold text-slate-700">{segment.name}</h3>
                         <p className="text-sm leading-6 text-slate-600">{segment.ages.join(', ')}</p>
                         <details className="mt-1 text-sm text-slate-600">
-                          <summary className="cursor-pointer font-medium text-[#426c58]">Show each addition</summary>
+                          <summary className="min-h-11 cursor-pointer py-3 font-medium text-[#426c58]">Show each addition</summary>
                           <ol className="mt-2 max-h-48 space-y-1 overflow-auto">
                             {segment.ages.map((age, index) => {
                               const parts = getNameParts(inputs.birthName);
@@ -1711,7 +1729,7 @@ export default function NumeroScope() {
                 <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#25352e]">Name patterns</h2>
                 <p className="mt-1 text-sm text-slate-500">These profiles use the full birth name and the letter classifications in the organizer.</p>
               </div>
-              <article className="rounded-xl border border-slate-200 bg-white p-5">
+              <article className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
                 <h3 className="text-lg font-semibold">Expression style</h3>
                 <p className="mt-1 text-sm text-slate-500">Method: expression style letter groups · no numerical letter values</p>
                 <h4 className="mt-4 text-sm font-semibold text-slate-700">Expression style letter table</h4>
@@ -1740,12 +1758,27 @@ export default function NumeroScope() {
                 </div>
               </article>
 
-              <article className="rounded-xl border border-slate-200 bg-white p-5">
+              <article className="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
                 <h3 className="text-lg font-semibold">Energy Realms</h3>
                 <p className="mt-1 text-sm text-slate-500">Method: energy realm letter groups + Pythagorean letter values</p>
                 <p className="mt-1 text-sm text-slate-500">Each birth-name letter is grouped by realm and attribute; totals show the Pythagorean sum and its reduced value.</p>
                 <h4 className="mt-4 text-sm font-semibold text-slate-700">Energy realms letter table</h4>
-                <div className="mt-2 overflow-x-auto">
+                <div className="mt-2 grid gap-2 sm:hidden">
+                  {['Action', 'Intelligence', 'Feelings', 'Higher Self'].map(realm => (
+                    <div key={realm} className="rounded-lg bg-slate-50 p-3">
+                      <h5 className="text-sm font-semibold text-slate-800">{realm}</h5>
+                      <dl className="mt-2 grid gap-1 text-sm">
+                        {['Creative', 'Adaptability', 'Grounded'].map(attribute => (
+                          <div key={attribute} className="flex flex-wrap gap-x-2">
+                            <dt className="font-medium text-slate-600">{attribute}:</dt>
+                            <dd className="text-slate-700">{Object.entries(ENERGY_REALMS).filter(([, classification]) => classification.realm === realm && classification.attribute === attribute).map(([letter]) => letter).sort().join(', ') || '—'}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-2 hidden overflow-x-auto sm:block">
                   <table className="w-full min-w-[480px] text-left text-sm">
                     <thead className="bg-slate-100 text-xs uppercase text-slate-600">
                       <tr><th scope="col" className="px-3 py-2">Realm</th>{['Creative', 'Adaptability', 'Grounded'].map(attribute => <th scope="col" key={attribute} className="px-3 py-2">{attribute}</th>)}</tr>
@@ -1763,7 +1796,30 @@ export default function NumeroScope() {
                   </table>
                 </div>
                 <h4 className="mt-5 text-sm font-semibold text-slate-700">Your energy realms calculation</h4>
-                <div className="mt-4 overflow-x-auto">
+                <div className="mt-3 grid gap-3 md:hidden">
+                  {displayedReport.energyRealms.realms.map(realm => (
+                    <div key={realm.name} className="min-w-0 rounded-lg border border-slate-200 p-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <h5 className="font-semibold text-slate-800">{realm.name}</h5>
+                        <span className="shrink-0 rounded-md bg-[#eef4ec] px-2 py-1 font-mono text-sm text-[#315d4c]">{formatNumber(realm.reduced)}</span>
+                      </div>
+                      <dl className="mt-3 space-y-2 text-sm">
+                        {['Creative', 'Adaptability', 'Grounded'].map(attribute => {
+                          const letters = displayedReport.energyRealms.letters.filter(letter => letter.realm === realm.name && letter.attribute === attribute);
+                          const total = letters.reduce((sum, letter) => sum + letter.value, 0);
+                          return (
+                            <div key={attribute} className="min-w-0">
+                              <dt className="font-medium text-slate-700">{attribute}</dt>
+                              <dd className="mt-0.5 text-xs leading-5 text-slate-500 [overflow-wrap:anywhere]">{letters.map(letter => `${letter.letter}(${letter.value})`).join(' + ') || '—'} = {showReduction(total)}</dd>
+                            </div>
+                          );
+                        })}
+                      </dl>
+                      <p className="mt-3 border-t border-slate-100 pt-2 text-xs leading-5 text-slate-500 [overflow-wrap:anywhere]">Realm total: {displayedReport.energyRealms.letters.filter(letter => letter.realm === realm.name).map(letter => letter.value).join(' + ') || '0'} = {showReduction(realm.total)}</p>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-4 hidden overflow-x-auto md:block">
                   <table className="w-full min-w-[680px] text-left text-sm">
                     <thead className="bg-slate-100 text-xs uppercase text-slate-600">
                       <tr><th className="px-3 py-2">Realm</th><th className="px-3 py-2">Creative</th><th className="px-3 py-2">Adaptability</th><th className="px-3 py-2">Grounded</th><th className="px-3 py-2">Realm total</th></tr>
@@ -1790,7 +1846,7 @@ export default function NumeroScope() {
                 </div>
                 <div className="mt-4 flex flex-wrap gap-3">
                   {displayedReport.energyRealms.attributes.map(attribute => (
-                    <span key={attribute.name} className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700">
+                    <span key={attribute.name} className="max-w-full rounded-lg bg-slate-50 px-3 py-2 text-sm text-slate-700 [overflow-wrap:anywhere]">
                       {attribute.name}: {displayedReport.energyRealms.letters.filter(letter => letter.attribute === attribute.name).map(letter => `${letter.letter}(${letter.value})`).join(' + ') || '0'} = {showReduction(attribute.total)}
                     </span>
                   ))}
@@ -1823,7 +1879,7 @@ export default function NumeroScope() {
                     </tbody>
                   </table>
                 </div>
-                <p className="mt-1 text-sm text-slate-500">Working numbers: {displayedReport.psychomatrix.workingNumbers.join(', ')}. Final digit string: {displayedReport.psychomatrix.digitString}</p>
+                  <p className="mt-1 text-sm text-slate-500 [overflow-wrap:anywhere]">Working numbers: {displayedReport.psychomatrix.workingNumbers.join(', ')}. Final digit string: {displayedReport.psychomatrix.digitString}</p>
                 <div className="mt-3 rounded-xl border border-slate-200 bg-white p-4 text-sm leading-6 text-slate-700">
                   <p>First working number: {[...`${Number(inputs.day)}${Number(inputs.month)}${Number(inputs.year)}`].join(' + ')} = {displayedReport.psychomatrix.workingNumbers[0]}</p>
                   <p>Second working number: {showReduction(displayedReport.psychomatrix.workingNumbers[0])}</p>
@@ -1838,15 +1894,26 @@ export default function NumeroScope() {
                     const cell = PSYCHOMATRIX_CELLS[number - 1];
                     const count = displayedReport.psychomatrix.counts[number];
                     return (
-                      <article key={number} className="min-h-32 rounded-xl border border-slate-200 bg-white p-3 text-center">
-                        <p className="text-xs font-bold uppercase tracking-wide text-[#52715f]">{cell.name}</p>
-                        <p className="mt-2 text-2xl font-mono text-[#315d4c]">{count > 0 ? String(number).repeat(count) : '—'}</p>
+                      <article key={number} className="min-h-24 min-w-0 rounded-xl border border-slate-200 bg-white p-2 text-center sm:min-h-32 sm:p-3">
+                        <p className="text-[10px] font-bold uppercase tracking-wide text-[#52715f] [overflow-wrap:anywhere] sm:text-xs">{cell.name}</p>
+                        <p className="mt-2 break-all font-mono text-xl text-[#315d4c] sm:text-2xl">{count > 0 ? String(number).repeat(count) : '—'}</p>
                         <p className="mt-1 text-xs text-slate-500">{count} {count === 1 ? 'digit' : 'digits'}</p>
-                        <p className="mt-2 text-xs text-slate-500">{cell.description}</p>
+                        <p className="mt-2 hidden text-xs text-slate-500 [overflow-wrap:anywhere] sm:block">{cell.description}</p>
                       </article>
                     );
                   })}
                 </div>
+                <details className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700 sm:hidden">
+                  <summary className="min-h-11 cursor-pointer py-3 font-semibold text-[#426c58]">What the square numbers mean</summary>
+                  <dl className="mt-3 space-y-3">
+                    {PSYCHOMATRIX_CELLS.map(cell => (
+                      <div key={cell.number}>
+                        <dt className="font-semibold">{cell.number} · {cell.name}</dt>
+                        <dd className="mt-0.5 text-slate-500">{cell.description}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {displayedReport.psychomatrix.lines.map(line => (
                     <article key={line.name} className="rounded-xl border border-slate-200 bg-white p-4">
@@ -1868,7 +1935,32 @@ export default function NumeroScope() {
                 <h2 className="mt-1 text-2xl font-semibold tracking-tight text-[#25352e]">Bridge numbers</h2>
                 <p className="mt-1 text-sm text-slate-500">Each bridge is the absolute difference between its two core numbers. Name-based bridge values use the birth name. Pythagorean and Chaldean bridges use their respective letter charts; the Soul Mission / Soul Gift bridge uses the birth date only.</p>
               </div>
-              <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+              <div className="grid gap-3 md:hidden">
+                {displayedReport.bridges.map(bridge => (
+                  <article key={bridge.name} className="min-w-0 rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <h3 className="break-words font-semibold text-slate-800">{bridge.name}</h3>
+                        <p className="mt-1 text-sm leading-6 text-slate-500">{bridge.description}</p>
+                      </div>
+                      <span aria-label={`Bridge number ${bridge.value}`} className="shrink-0 rounded-lg bg-[#eef4ec] px-3 py-1 font-mono text-xl font-semibold text-[#315d4c]">{bridge.value}</span>
+                    </div>
+                    <dl className="mt-4 grid gap-3 border-t border-slate-100 pt-3 text-sm">
+                      <div className="min-w-0">
+                        <dt className="font-semibold text-slate-700">{bridge.leftLabel}: {formatNumber(bridge.leftValue)}</dt>
+                        {bridge.leftCalculation && <dd className="mt-1 text-xs leading-5 text-slate-500 [overflow-wrap:anywhere]">{bridge.leftCalculation}</dd>}
+                      </div>
+                      <div className="min-w-0">
+                        <dt className="font-semibold text-slate-700">{bridge.rightLabel}: {formatNumber(bridge.rightValue)}</dt>
+                        {bridge.rightCalculation && <dd className="mt-1 text-xs leading-5 text-slate-500 [overflow-wrap:anywhere]">{bridge.rightCalculation}</dd>}
+                      </div>
+                    </dl>
+                    <p className="mt-4 break-words font-mono text-sm font-semibold text-[#315d4c]">|{bridge.leftValue} − {bridge.rightValue}| = {bridge.value}</p>
+                    <p className="mt-1 text-xs leading-5 text-slate-500">{BRIDGE_MEANINGS[bridge.value] ?? 'The reference does not provide an interpretation for this bridge number.'}</p>
+                  </article>
+                ))}
+              </div>
+              <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white md:block">
                 <table className="w-full min-w-[700px] text-left text-sm">
                   <thead className="bg-slate-100 text-xs uppercase text-slate-600">
                     <tr><th className="px-4 py-3">Bridge</th><th className="px-4 py-3">First number</th><th className="px-4 py-3">Second number</th><th className="px-4 py-3">Bridge number</th></tr>
